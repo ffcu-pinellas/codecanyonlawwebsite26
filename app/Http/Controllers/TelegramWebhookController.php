@@ -28,14 +28,14 @@ class TelegramWebhookController extends Controller
     /**
      * Setup Telegram Webhook URL
      */
-    public function setupWebhook()
+    public function setupWebhook(Request $request)
     {
         $botToken = config('services.telegram.bot_token') ?: env('TELEGRAM_BOT_TOKEN');
         if (empty($botToken)) {
             return response()->json(['error' => 'TELEGRAM_BOT_TOKEN is not configured.'], 400);
         }
 
-        $webhookUrl = url('/api/telegram/webhook');
+        $webhookUrl = $request->getSchemeAndHttpHost() . '/api/telegram/webhook';
         if (str_starts_with($webhookUrl, 'http://')) {
             $webhookUrl = 'https://' . substr($webhookUrl, 7);
         }
@@ -68,7 +68,11 @@ class TelegramWebhookController extends Controller
                 $cq = $data['callback_query'];
                 $fromId = (string)($cq['from']['id'] ?? '');
 
-                // Security check: only authorized admin
+                // Security check: only authorized admin (fail-closed when TELEGRAM_CHAT_ID is unset)
+                if (!$adminChatId) {
+                    Log::warning('Telegram webhook ignored: TELEGRAM_CHAT_ID not configured in environment.');
+                    return response()->json(['status' => 'ignored']);
+                }
                 if ($adminChatId) {
                     $normAdmin = ltrim($adminChatId, '-100');
                     $normFrom = ltrim($fromId, '-100');
@@ -256,6 +260,11 @@ class TelegramWebhookController extends Controller
                 $msg = $data['message'];
                 $fromId = (string)($msg['from']['id'] ?? '');
                 $chatId = $msg['chat']['id'] ?? null;
+
+                if (!$adminChatId) {
+                    Log::warning('Telegram webhook ignored: TELEGRAM_CHAT_ID not configured in environment.');
+                    return response()->json(['status' => 'ignored']);
+                }
 
                 if ($adminChatId) {
                     $normAdmin = ltrim($adminChatId, '-100');
