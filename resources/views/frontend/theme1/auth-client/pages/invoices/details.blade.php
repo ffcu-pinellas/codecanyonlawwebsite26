@@ -534,7 +534,7 @@
                     <i class="fas fa-clock text-warning fa-2x mr-3"></i>
                     <div>
                         <h5 class="font-weight-bold text-white mb-0">{{ __('Payment Proof Submitted - Under Legal Verification') }}</h5>
-                        <p class="text-muted small mb-0">{{ __('Our accounting department is verifying your deposit slip. Invoice status will update to Paid upon verification.') }}</p>
+                        <p class="text-muted small mb-0">{{ __('Our billing & legal team is verifying your deposit slip. Invoice status will update to Paid upon verification.') }}</p>
                     </div>
                 </div>
                 

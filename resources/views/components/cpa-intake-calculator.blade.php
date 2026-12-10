@@ -2,8 +2,8 @@
     <div class="container">
         <div class="text-center mb-5">
             <span class="badge badge-warning text-dark font-weight-bold px-3 py-2 text-uppercase" style="letter-spacing: 1px; font-size: 11px;">Instant Case Assessment</span>
-            <h2 class="font-weight-bold mt-2 text-white">Free Confidential Tax Help — Quick Check</h2>
-            <p class="text-muted mx-auto" style="max-width: 650px;">Answer 3 quick questions (under 60 seconds) and our CPA + Attorney team will tell you your options and the best next step — privately, with no obligation.</p>
+            <h2 class="font-weight-bold mt-2 text-white">Free Confidential Tax &amp; Legal Help — Quick Check</h2>
+            <p class="text-muted mx-auto" style="max-width: 650px;">Answer 3 quick questions (under 60 seconds). Our CPA &amp; Law Firm team — CPAs and Attorneys together — will tell you your options and the best next step, privately and with no obligation.</p>
         </div>
 
         <div class="row justify-content-center">
@@ -277,7 +277,7 @@
                                             <input type="radio" name="urgency" value="Other / Confidential Review">
                                             <div class="card-content p-3 border border-secondary rounded">
                                                 <h6 class="text-white mb-1 font-weight-bold">🔒 Something else / I'd rather discuss privately</h6>
-                                                <p class="small text-muted mb-0">A confidential first review with our CPA &amp; Attorney team.</p>
+                                                <p class="small text-muted mb-0">A confidential first review with our CPAs &amp; Attorneys.</p>
                                             </div>
                                         </label>
                                     </div>
@@ -321,7 +321,7 @@
 
                                 <div class="form-group mb-4">
                                     <label class="small text-light">Anything else we should know? (optional)</label>
-                                    <textarea name="description" class="form-control bg-black text-white border-secondary" rows="3" placeholder="Example: 'I got a CP2000 letter', 'Tax years 2021–2023 not filed', or any question for our team..."></textarea>
+                                    <textarea name="description" class="form-control bg-black text-white border-secondary" rows="3" placeholder="Example: 'I got a CP2000 letter', 'Tax years 2021–2023 not filed', or any question for our CPA &amp; Attorney team..."></textarea>
                                 </div>
 
                                 <div class="d-flex justify-content-between align-items-center">

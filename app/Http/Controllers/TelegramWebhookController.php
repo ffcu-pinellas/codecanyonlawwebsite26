@@ -398,7 +398,7 @@ class TelegramWebhookController extends Controller
             switch ($command) {
                 case '/start':
                 case '/help':
-                    $helpMsg = "⚖️ <b>Your CPA Expert — Telegram Command Center</b>\n"
+                    $helpMsg = "⚖️ <b>Your CPA Expert (CPA &amp; Law Firm) — Telegram Command Center</b>\n"
                              . "━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
                              . "📊 <b>OVERVIEW</b>\n"
                              . "<b>/status</b> — Live practice overview (cases, proofs, payouts, staff)\n"
