@@ -38,6 +38,11 @@
                                     <th scope="col">{{__('Serial')}}</th>
                                     <th scope="col">{{ __('Name') }}</th>
                                     <th scope="col">{{ __('Email') }}</th>
+                                    <th scope="col">{{ __('Phone') }}</th>
+                                    <th scope="col">{{ __('Issue') }}</th>
+                                    <th scope="col">{{ __('Amount Involved') }}</th>
+                                    <th scope="col">{{ __('Urgency') }}</th>
+                                    <th scope="col">{{ __('Preferred Time') }}</th>
                                     <th scope="col">{{ __('Description') }}</th>
                                     <th scope="col">{{ __('Status') }}</th>
                                     <th scope="col">{{ __('Action') }}</th>
@@ -49,6 +54,11 @@
                                         <th>{{ $loop->index+1 }}</th>
                                         <td>{{ $value->name }}</td>
                                         <td>{{ $value->email }}</td>
+                                        <td>{{ $value->phone ?? '—' }}</td>
+                                        <td>{{ $value->service_type ?? '—' }}{{ !empty($value->service_type_other) ? ' — '.$value->service_type_other : '' }}</td>
+                                        <td>{{ $value->amount_bracket ?? '—' }}{{ !empty($value->amount_bracket_other) ? ' — '.$value->amount_bracket_other : '' }}</td>
+                                        <td>{{ $value->urgency ?? '—' }}{{ !empty($value->urgency_other) ? ' — '.$value->urgency_other : '' }}</td>
+                                        <td>{{ !empty($value->appointment_date) ? \Illuminate\Support\Carbon::parse($value->appointment_date)->format('M d, Y h:i A') : '—' }}</td>
                                         <td>{{ $value->description }}</td>
                                         <td>{{$value->status == 1? "Unread" : "Read"}}</td>
                                         <td>

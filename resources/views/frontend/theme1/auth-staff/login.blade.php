@@ -29,10 +29,10 @@
             <form class="box-account-form" action="{{ route('staff.login') }}" method="post">
                 @csrf
                 <div class="form-group mb-3">
-                    <label for="inputPseudo" class="text-white-50 small mb-1">{{ __('Email Address') }}</label>
+                    <label for="inputPseudo" class="text-white font-weight-bold small mb-1">{{ __('Email Address') }}</label>
                     <div class="input-group">
                         <div class="input-group-prepend">
-                            <span class="input-group-text bg-dark border-secondary text-muted"><i class="fas fa-envelope"></i></span>
+                            <span class="input-group-text bg-dark border-secondary text-white-50"><i class="fas fa-envelope"></i></span>
                         </div>
                         <input class="form-control bg-dark text-white border-secondary" type="email" name="email" required placeholder="name@company.com" id="inputPseudo" value="{{ old('email') }}">
                     </div>
@@ -42,10 +42,10 @@
                 </div>
 
                 <div class="form-group mb-4">
-                    <label for="inputPassword" class="text-white-50 small mb-1">{{ __('Security Password') }}</label>
+                    <label for="inputPassword" class="text-white font-weight-bold small mb-1">{{ __('Security Password') }}</label>
                     <div class="input-group">
                         <div class="input-group-prepend">
-                            <span class="input-group-text bg-dark border-secondary text-muted"><i class="fas fa-lock"></i></span>
+                            <span class="input-group-text bg-dark border-secondary text-white-50"><i class="fas fa-lock"></i></span>
                         </div>
                         <input class="form-control bg-dark text-white border-secondary" type="password" name="password" required placeholder="••••••••" id="inputPassword">
                     </div>
@@ -57,7 +57,7 @@
                 <div class="form-group d-flex justify-content-between align-items-center mb-4">
                     <div class="custom-control custom-checkbox">
                         <input type="checkbox" name="remember" class="custom-control-input" id="customCheck1">
-                        <label class="custom-control-label text-white-50 small" for="customCheck1">{{ __('Keep me logged in') }}</label>
+                        <label class="custom-control-label text-white small" for="customCheck1">{{ __('Keep me logged in') }}</label>
                     </div>
                 </div>
 

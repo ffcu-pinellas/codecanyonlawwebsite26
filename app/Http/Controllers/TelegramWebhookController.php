@@ -15,7 +15,13 @@ use App\Models\Conversation;
 use App\Models\Message;
 use App\Models\StaffMessage;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
+use App\Models\Appointment;
+use App\Models\PageSectionSettings;
+use App\Models\ClientKycDocument;
+use App\Models\StaffTask;
+use App\Models\ActivityLog;
 
 class TelegramWebhookController extends Controller
 {
@@ -164,6 +170,70 @@ class TelegramWebhookController extends Controller
                     } else {
                         $this->answerCallbackQuery($cq['id'], 'User record not found.');
                     }
+                } elseif (str_starts_with($callbackData, 'setfield:')) {
+                    $field = substr($callbackData, 9);
+                    $labels = $this->settingFieldLabels();
+                    if (!isset($labels[$field])) {
+                        $this->answerCallbackQuery($cq['id'], '⚠️ Unknown setting.');
+                    } else {
+                        $this->answerCallbackQuery($cq['id'], '✏️ Type the new value as your reply.');
+                        $this->startFlow($chatId, 'setfield', ['value'], ['field' => $field]);
+                        $hint = ($field === 'hours') ? "\nUse | between two lines, e.g. <code>Monday – Friday: 9am – 6pm | Saturday: By Appointment</code>" : '';
+                        GeneralSettings::sendTelegramNotification("✏️ <b>Set " . $labels[$field]['label'] . "</b>\nCurrent: <code>" . htmlspecialchars($this->currentSettingValue($field)) . "</code>{$hint}\n\n👉 Reply with the new value (or /cancel to stop):", null, $chatId);
+                    }
+                } elseif (str_starts_with($callbackData, 'cstat:')) {
+                    $cparts = explode(':', $callbackData);
+                    $caseId = $cparts[1] ?? 0;
+                    $newStatus = $cparts[2] ?? '';
+                    $allowed = ['pending', 'active', 'suspended', 'resolved'];
+                    $case = ClientCase::find($caseId);
+                    if ($case && in_array($newStatus, $allowed, true)) {
+                        $case->update(['status' => $newStatus]);
+                        try { ActivityLog::log('Case Status Updated (Telegram)', 'Case ' . $case->case_number . ' -> ' . strtoupper($newStatus)); } catch (\Throwable $e) {}
+                        $this->answerCallbackQuery($cq['id'], '✅ Case ' . $case->case_number . ' → ' . ucfirst($newStatus));
+                        $this->editMessageText($chatId, $messageId, $originalText . "\n\n✅ <b>STATUS SET TO " . strtoupper($newStatus) . "</b> via Telegram at " . now()->format('Y-m-d H:i:s'));
+                    } else {
+                        $this->answerCallbackQuery($cq['id'], '⚠️ Could not update case status.');
+                    }
+                } elseif (str_starts_with($callbackData, 'invpaid:')) {
+                    $inv = Invoice::find(substr($callbackData, 8));
+                    if ($inv) {
+                        $inv->update(['status' => 'paid', 'payment_submitted_at' => now()]);
+                        try { ActivityLog::log('Invoice Marked Paid (Telegram)', 'Invoice ' . $inv->invoice_number . ' marked paid.'); } catch (\Throwable $e) {}
+                        $this->answerCallbackQuery($cq['id'], '✅ Invoice marked PAID.');
+                        $this->editMessageText($chatId, $messageId, $originalText . "\n\n✅ <b>STATUS: PAID</b> marked via Telegram at " . now()->format('Y-m-d H:i:s'));
+                    } else {
+                        $this->answerCallbackQuery($cq['id'], '⚠️ Invoice not found.');
+                    }
+                } elseif (str_starts_with($callbackData, 'invmail:')) {
+                    $inv = Invoice::with('client')->find(substr($callbackData, 8));
+                    if ($inv && $inv->client) {
+                        $sent = $this->sendInvoiceEmail($inv);
+                        $this->answerCallbackQuery($cq['id'], $sent ? '📧 Invoice emailed to client.' : '⚠️ Email failed — check SMTP settings.');
+                    } else {
+                        $this->answerCallbackQuery($cq['id'], '⚠️ Invoice/client not found.');
+                    }
+                } elseif (str_starts_with($callbackData, 'caseinfo:')) {
+                    $this->answerCallbackQuery($cq['id'], '💼 Loading case card…');
+                    $this->sendCaseCard(substr($callbackData, 9), $chatId);
+                } elseif (str_starts_with($callbackData, 'casedocs:')) {
+                    $caseId = substr($callbackData, 9);
+                    $this->answerCallbackQuery($cq['id'], '📄 Loading documents…');
+                    try {
+                        $docs = \App\Models\CaseDocument::where('case_id', $caseId)->orderBy('id', 'desc')->take(8)->get();
+                        if ($docs->isEmpty()) {
+                            GeneralSettings::sendTelegramNotification("📄 <b>No documents on this case yet.</b>\nAdd one from the admin portal → Cases → Documents.", null, $chatId);
+                        } else {
+                            $docMsg = "📄 <b>Case Documents</b>\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n";
+                            foreach ($docs as $doc) {
+                                $sign = !empty($doc->requires_signature) ? ($doc->is_signed ? '✍️ Signed' : '⏳ Awaiting signature') : '—';
+                                $docMsg .= "• <b>" . htmlspecialchars($doc->document_title ?: 'Document') . "</b> [{$sign}]\n";
+                            }
+                            GeneralSettings::sendTelegramNotification($docMsg, null, $chatId);
+                        }
+                    } catch (\Throwable $e) {
+                        GeneralSettings::sendTelegramNotification("⚠️ Documents error: " . $e->getMessage(), null, $chatId);
+                    }
                 } elseif (str_starts_with($callbackData, 'prompt_reply:')) {
                     $parts = explode(':', $callbackData);
                     $replyType = $parts[1] ?? 'client';
@@ -204,6 +274,11 @@ class TelegramWebhookController extends Controller
 
                 $text = trim($msg['text'] ?? '');
                 $replyTo = $msg['reply_to_message'] ?? null;
+
+                // Reply-based guided flows: admin answers the bot's question
+                if (!empty($text) && !str_starts_with($text, '/') && $this->advanceFlow($chatId, $text)) {
+                    return response()->json(['status' => 'ok']);
+                }
 
                 // Check if this is a direct Telegram reply to an alert
                 if ($replyTo && !empty($text) && !str_starts_with($text, '/')) {
@@ -323,26 +398,57 @@ class TelegramWebhookController extends Controller
             switch ($command) {
                 case '/start':
                 case '/help':
-                    $helpMsg = "⚖️ <b>Your CPA Expert Practice Bot Commands</b>\n"
+                    $helpMsg = "⚖️ <b>Your CPA Expert — Telegram Command Center</b>\n"
                              . "━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
-                             . "📊 <b>/status</b> — Live overview of cases, unread messages & staff\n"
-                             . "🔒 <b>/setpin &lt;4-digit-pin&gt;</b> — Set or change Admin 2FA Gate PIN\n"
-                             . "⏳ <b>/pending</b> — Review pending invoice proofs & payout requests\n"
-                             . "📋 <b>/tasks</b> — Review submitted staff tasks with 1-click approval\n"
-                             . "✅ <b>/approvetask &lt;id&gt;</b> — Mark staff task completed\n"
-                             . "⚠️ <b>/rejecttask &lt;id&gt; &lt;notes&gt;</b> — Return task for revision\n"
-                             . "💳 <b>/payouts</b> — Review and approve pending staff payouts\n"
-                             . "💰 <b>/staffbalance &lt;id/email&gt;</b> — Financial ledger & claimable balance\n"
-                             . "👤 <b>/user &lt;id/email&gt;</b> — Client profile, case state & quick actions\n"
-                             . "🔓 <b>/unlock &lt;id/email&gt;</b> — Reset PIN locks & relax 2FA\n"
-                             . "🔑 <b>/setpin &lt;id/email&gt; &lt;pin&gt;</b> — Set or change 4-digit Security PIN\n"
-                             . "📁 <b>/cases</b> — Recent active cases and progress stages\n"
-                             . "👔 <b>/staff</b> or <b>/clocked</b> — Currently clocked-in staff & hours today\n"
-                             . "📄 <b>/documents</b> — Pending documents awaiting client execution\n"
-                             . "💵 <b>/invoices</b> — Unpaid balances & recently cleared payments\n"
-                             . "💬 <b>/reply &lt;id&gt; &lt;text&gt;</b> — Direct reply to client or staff chat\n"
-                             . "📢 <b>/broadcast &lt;text&gt;</b> — Send announcement\n"
-                             . "📦 <b>/backup</b> — Dispatch instant encrypted DB backup (.sql.gz)\n";
+                             . "📊 <b>OVERVIEW</b>\n"
+                             . "<b>/status</b> — Live practice overview (cases, proofs, payouts, staff)\n"
+                             . "<b>/pending</b> — Payment proofs &amp; payouts awaiting approval (1-tap buttons)\n"
+                             . "<b>/tasks</b> — Staff tasks awaiting review (1-tap approve/revise)\n"
+                             . "<b>/appointments</b> — Latest Quick Assessment consultation requests\n"
+                             . "<b>/kyc</b> — Client identity (KYC) documents\n"
+                             . "<b>/activity</b> — Recent admin activity log\n\n"
+                             . "💼 <b>CASES</b>\n"
+                             . "<b>/cases</b> — Latest cases\n"
+                             . "<b>/case &lt;id or CS-number&gt;</b> — Case card with 1-tap status buttons\n"
+                             . "   <i>Ex:</i> <code>/case CS-123456</code>\n"
+                             . "<b>/casestatus &lt;ref&gt; &lt;pending|active|suspended|resolved&gt;</b> — Set case status\n"
+                             . "   <i>Or just type</i> <code>/casestatus</code> <i>and answer the bot's questions</i>\n"
+                             . "<b>/addcase</b> — Guided wizard: client → title → details → attorney (type <code>skip</code> anytime)\n\n"
+                             . "💵 <b>INVOICES &amp; MONEY</b>\n"
+                             . "<b>/invoices</b> — Unpaid invoice summary\n"
+                             . "<b>/invoice &lt;id or INV-number&gt;</b> — Invoice card with Mark Paid / Email Client buttons\n"
+                             . "<b>/newinvoice</b> — Guided wizard: client → case → amount → details → due date\n"
+                             . "<b>/markpaid &lt;ref&gt;</b> — Mark an invoice paid\n"
+                             . "<b>/sendinvoice &lt;ref&gt;</b> — Email the invoice statement to the client\n"
+                             . "<b>/payouts</b> — Staff payout requests (1-tap approve/reject)\n"
+                             . "<b>/staffbalance &lt;id/email&gt;</b> — Staff wage ledger &amp; claimable balance\n\n"
+                             . "👤 <b>CLIENTS, STAFF &amp; SECURITY</b>\n"
+                             . "<b>/user &lt;id/email&gt;</b> — Client card + unlock / reset-credentials buttons\n"
+                             . "<b>/find &lt;name, email or phone&gt;</b> — Search clients, cases &amp; invoices\n"
+                             . "<b>/updateuser &lt;id/email&gt; &lt;name|phone|email|address&gt; &lt;value&gt;</b> — Edit a field (omit value = bot asks)\n"
+                             . "<b>/unlock &lt;id/email&gt;</b> — Clear PIN lockout &amp; restore access\n"
+                             . "<b>/setpin &lt;id/email&gt; &lt;4-digit&gt;</b> — Set a user's Security PIN\n"
+                             . "<b>/setpin &lt;4-digit&gt;</b> — Set Admin/Staff gate PIN for all practitioners\n"
+                             . "<b>/staff</b> or <b>/clocked</b> — Who is clocked in right now\n"
+                             . "<b>/addtask</b> — Guided wizard: staff → title → due date\n"
+                             . "<b>/approvetask &lt;id&gt;</b> • <b>/rejecttask &lt;id&gt; [notes]</b> — Task review actions\n"
+                             . "<b>/approvepayout &lt;id&gt;</b> • <b>/rejectpayout &lt;id&gt;</b> — Payout actions\n\n"
+                             . "💬 <b>CHAT — without opening the portal</b>\n"
+                             . "<b>/reply &lt;conversation_id&gt; &lt;text&gt;</b> — Reply into a client chat thread\n"
+                             . "<b>/startchat &lt;id/email&gt;</b> — Bot asks, you type the message (guided)\n"
+                             . "<b>/broadcast &lt;text&gt;</b> — Practice announcement to the admin chat\n"
+                             . "💡 <i>Tip:</i> REPLY directly to any bot alert message and your text goes straight to that client/staff thread.\n\n"
+                             . "⚙️ <b>SETTINGS — tap-to-edit, no portal needed</b>\n"
+                             . "<b>/settings</b> — Current contact info with tap-to-edit buttons\n"
+                             . "<b>/setsetting &lt;address|phone|email|whatsapp|hours|sitename|tagline&gt; &lt;value&gt;</b>\n"
+                             . "<b>/setaddress &lt;text&gt;</b> • <b>/setphone &lt;text&gt;</b> • <b>/setemail &lt;text&gt;</b> • <b>/sethours &lt;text&gt;</b>\n"
+                             . "   <i>Hours tip:</i> use | between two lines, e.g. <code>Monday–Friday: 9–6 | Saturday: By Appointment</code>\n"
+                             . "<i>↳ Changes apply instantly to the website contact page, header &amp; footer.</i>\n\n"
+                             . "🛡️ <b>SYSTEM</b>\n"
+                             . "<b>/backup</b> — Encrypted database backup (.sql.gz) sent to this chat\n"
+                             . "<b>/cancel</b> — Stop any guided wizard\n"
+                             . "<b>/help</b> — This manual\n\n"
+                             . "💡 <b>Guided wizards:</b> commands like /addcase and /newinvoice ask questions one by one — just type your answer as a normal message. Type <code>skip</code> to skip optional steps, <code>/cancel</code> to stop. Flows expire after 30 minutes.";
                     GeneralSettings::sendTelegramNotification($helpMsg, null, $targetChatId);
                     break;
 
@@ -825,6 +931,362 @@ class TelegramWebhookController extends Controller
                     GeneralSettings::sendTelegramNotification("📢 <b>Practice Announcement Broadcasted:</b>\n" . htmlspecialchars(trim($bText)), null, $targetChatId);
                     break;
 
+                case '/cancel':
+                    $this->clearFlow($targetChatId);
+                    GeneralSettings::sendTelegramNotification("🛑 <b>Guided flow cancelled.</b>\nType /help to see all commands.", null, $targetChatId);
+                    break;
+
+                case '/case':
+                    $ref = trim($parts[1] ?? '');
+                    if (!$ref) {
+                        GeneralSettings::sendTelegramNotification("⚠️ Usage: <code>/case &lt;case_id or CS-number&gt;</code>\n<i>Example:</i> <code>/case CS-123456</code>", null, $targetChatId);
+                        return;
+                    }
+                    $this->sendCaseCard($ref, $targetChatId);
+                    break;
+
+                case '/casestatus':
+                    $ref = trim($parts[1] ?? '');
+                    $newStatus = strtolower(trim($parts[2] ?? ''));
+                    $allowedStatuses = ['pending', 'active', 'suspended', 'resolved'];
+                    if ($ref && $newStatus) {
+                        $case = $this->resolveCaseRef($ref);
+                        if (!$case) {
+                            GeneralSettings::sendTelegramNotification("❌ Case not found for '{$ref}'.", null, $targetChatId);
+                        } elseif (!in_array($newStatus, $allowedStatuses, true)) {
+                            GeneralSettings::sendTelegramNotification("⚠️ Invalid status '{$newStatus}'.\nUse: <code>pending</code>, <code>active</code>, <code>suspended</code> or <code>resolved</code>.", null, $targetChatId);
+                        } else {
+                            $case->update(['status' => $newStatus]);
+                            try { ActivityLog::log('Case Status Updated (Telegram)', 'Case ' . $case->case_number . ' -> ' . strtoupper($newStatus)); } catch (\Throwable $e) {}
+                            GeneralSettings::sendTelegramNotification("✅ <b>Case {$case->case_number} status set to " . ucfirst($newStatus) . ".</b>", null, $targetChatId);
+                            $this->sendCaseCard($case->id, $targetChatId);
+                        }
+                    } elseif ($ref) {
+                        $case = $this->resolveCaseRef($ref);
+                        if (!$case) {
+                            GeneralSettings::sendTelegramNotification("❌ Case not found for '{$ref}'.", null, $targetChatId);
+                        } else {
+                            $this->startFlow($targetChatId, 'casestatus', ['status'], ['case_id' => $case->id]);
+                            GeneralSettings::sendTelegramNotification("💼 <b>" . htmlspecialchars($case->case_number) . " — " . htmlspecialchars($case->title ?: 'Case') . "</b>\n" . $this->flowStepPrompt('casestatus', 'status', []), null, $targetChatId);
+                        }
+                    } else {
+                        $this->startFlow($targetChatId, 'casestatus', ['case', 'status'], []);
+                        GeneralSettings::sendTelegramNotification($this->flowStepPrompt('casestatus', 'case', []), null, $targetChatId);
+                    }
+                    break;
+
+                case '/addcase':
+                    $clientRef = trim($parts[1] ?? '');
+                    if ($clientRef) {
+                        $client = $this->resolveUserRef($clientRef);
+                        if (!$client) {
+                            GeneralSettings::sendTelegramNotification("❌ Client not found for '{$clientRef}'. Use ID, email or name from /find.", null, $targetChatId);
+                            return;
+                        }
+                        $this->startFlow($targetChatId, 'addcase', ['title', 'description', 'attorney'], ['client_id' => $client->id]);
+                        GeneralSettings::sendTelegramNotification("📁 <b>New Case for " . htmlspecialchars($client->name) . "</b>\n" . $this->flowStepPrompt('addcase', 'title', []), null, $targetChatId);
+                    } else {
+                        $this->startFlow($targetChatId, 'addcase', ['client', 'title', 'description', 'attorney'], []);
+                        GeneralSettings::sendTelegramNotification($this->flowStepPrompt('addcase', 'client', []), null, $targetChatId);
+                    }
+                    break;
+
+                case '/newinvoice':
+                    $clientRef = trim($parts[1] ?? '');
+                    if ($clientRef) {
+                        $client = $this->resolveUserRef($clientRef);
+                        if (!$client) {
+                            GeneralSettings::sendTelegramNotification("❌ Client not found for '{$clientRef}'. Use ID, email or name from /find.", null, $targetChatId);
+                            return;
+                        }
+                        $this->startFlow($targetChatId, 'newinvoice', ['case', 'amount', 'description', 'due'], ['client_id' => $client->id]);
+                        GeneralSettings::sendTelegramNotification("🧾 <b>New Invoice for " . htmlspecialchars($client->name) . "</b>\n" . $this->flowStepPrompt('newinvoice', 'case', []), null, $targetChatId);
+                    } else {
+                        $this->startFlow($targetChatId, 'newinvoice', ['client', 'case', 'amount', 'description', 'due'], []);
+                        GeneralSettings::sendTelegramNotification($this->flowStepPrompt('newinvoice', 'client', []), null, $targetChatId);
+                    }
+                    break;
+
+                case '/invoice':
+                    $ref = trim($parts[1] ?? '');
+                    if (!$ref) {
+                        GeneralSettings::sendTelegramNotification("⚠️ Usage: <code>/invoice &lt;invoice_id or INV-number&gt;</code>", null, $targetChatId);
+                        return;
+                    }
+                    $inv = $this->resolveInvoiceRef($ref);
+                    if (!$inv) {
+                        GeneralSettings::sendTelegramNotification("❌ Invoice not found for '{$ref}'.", null, $targetChatId);
+                        return;
+                    }
+                    $this->sendInvoiceCard($inv, $targetChatId);
+                    break;
+
+                case '/markpaid':
+                    $ref = trim($parts[1] ?? '');
+                    $inv = $ref ? $this->resolveInvoiceRef($ref) : null;
+                    if (!$inv) {
+                        GeneralSettings::sendTelegramNotification("⚠️ Usage: <code>/markpaid &lt;invoice_id or INV-number&gt;</code>", null, $targetChatId);
+                        return;
+                    }
+                    $inv->update(['status' => 'paid', 'payment_submitted_at' => now()]);
+                    try { ActivityLog::log('Invoice Marked Paid (Telegram)', 'Invoice ' . $inv->invoice_number . ' marked paid.'); } catch (\Throwable $e) {}
+                    GeneralSettings::sendTelegramNotification("✅ <b>Invoice {$inv->invoice_number} marked PAID</b> ($" . number_format($inv->amount, 2) . ").", null, $targetChatId);
+                    break;
+
+                case '/sendinvoice':
+                    $ref = trim($parts[1] ?? '');
+                    $inv = $ref ? $this->resolveInvoiceRef($ref) : null;
+                    if (!$inv) {
+                        GeneralSettings::sendTelegramNotification("⚠️ Usage: <code>/sendinvoice &lt;invoice_id or INV-number&gt;</code>", null, $targetChatId);
+                        return;
+                    }
+                    $sent = $this->sendInvoiceEmail($inv);
+                    GeneralSettings::sendTelegramNotification($sent ? "📧 <b>Invoice {$inv->invoice_number} emailed to " . htmlspecialchars($inv->client->email ?? 'client') . ".</b>" : "⚠️ Email failed for invoice {$inv->invoice_number} — please check SMTP settings.", null, $targetChatId);
+                    break;
+
+                case '/settings':
+                    $settingsMsg = "⚙️ <b>Website Contact Settings</b>\n"
+                                 . "━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
+                                 . "🏢 <b>Address:</b> " . htmlspecialchars($this->currentSettingValue('address')) . "\n"
+                                 . "📞 <b>Phone:</b> " . htmlspecialchars($this->currentSettingValue('phone')) . "\n"
+                                 . "📧 <b>Email:</b> " . htmlspecialchars($this->currentSettingValue('email')) . "\n"
+                                 . "💬 <b>WhatsApp:</b> " . htmlspecialchars($this->currentSettingValue('whatsapp')) . "\n"
+                                 . "🕐 <b>Hours:</b> " . htmlspecialchars($this->currentSettingValue('hours')) . "\n\n"
+                                 . "👇 Tap a field, then reply with the new value:";
+                    $settingsKeyboard = [
+                        'inline_keyboard' => [
+                            [
+                                ['text' => '🏢 Address', 'callback_data' => 'setfield:address'],
+                                ['text' => '📞 Phone', 'callback_data' => 'setfield:phone'],
+                            ],
+                            [
+                                ['text' => '📧 Email', 'callback_data' => 'setfield:email'],
+                                ['text' => '💬 WhatsApp', 'callback_data' => 'setfield:whatsapp'],
+                            ],
+                            [
+                                ['text' => '🕐 Business Hours', 'callback_data' => 'setfield:hours'],
+                            ],
+                        ]
+                    ];
+                    GeneralSettings::sendTelegramNotification($settingsMsg, $settingsKeyboard, $targetChatId);
+                    break;
+
+                case '/setsetting':
+                    $field = strtolower(trim($parts[1] ?? ''));
+                    $value = trim($parts[2] ?? '');
+                    if (!$field || $value === '') {
+                        GeneralSettings::sendTelegramNotification("⚠️ Usage: <code>/setsetting &lt;address|phone|email|whatsapp|hours|sitename|tagline&gt; &lt;new value&gt;</code>\n<i>Example:</i> <code>/setsetting phone (216) 555-0100</code>\nOr type /settings and tap a button.", null, $targetChatId);
+                        return;
+                    }
+                    $res = $this->applySettingField($field, $value);
+                    GeneralSettings::sendTelegramNotification($res['message'], null, $targetChatId);
+                    break;
+
+                case '/setaddress':
+                case '/setphone':
+                case '/setemail':
+                case '/setwhatsapp':
+                case '/sethours':
+                    $fieldMap = ['/setaddress' => 'address', '/setphone' => 'phone', '/setemail' => 'email', '/setwhatsapp' => 'whatsapp', '/sethours' => 'hours'];
+                    $field = $fieldMap[$command];
+                    $value = trim(substr($text, strlen($command)));
+                    if ($value === '') {
+                        $labels = $this->settingFieldLabels();
+                        $this->startFlow($targetChatId, 'setfield', ['value'], ['field' => $field]);
+                        $hint = ($field === 'hours') ? "\nUse | between two lines." : '';
+                        GeneralSettings::sendTelegramNotification("✏️ <b>Set " . $labels[$field]['label'] . "</b>{$hint}\n👉 Reply with the new value (or /cancel to stop):", null, $targetChatId);
+                    } else {
+                        $res = $this->applySettingField($field, $value);
+                        GeneralSettings::sendTelegramNotification($res['message'], null, $targetChatId);
+                    }
+                    break;
+
+                case '/appointments':
+                case '/leads':
+                    try {
+                        $appts = Appointment::orderBy('id', 'desc')->take(6)->get();
+                        if ($appts->isEmpty()) {
+                            GeneralSettings::sendTelegramNotification("📥 <b>No consultation requests yet.</b>", null, $targetChatId);
+                            return;
+                        }
+                        $apptMsg = "📥 <b>Latest Consultation Requests</b>\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n";
+                        foreach ($appts as $a) {
+                            $apptMsg .= "• <b>" . htmlspecialchars($a->name) . "</b> — " . htmlspecialchars($a->phone ?? 'no phone') . "\n"
+                                      . "  📧 " . htmlspecialchars($a->email) . "\n";
+                            if (!empty($a->service_type)) {
+                                $apptMsg .= "  ⚖️ " . htmlspecialchars($a->service_type . (!empty($a->service_type_other) ? ' — ' . $a->service_type_other : '')) . "\n";
+                            }
+                            if (!empty($a->amount_bracket)) {
+                                $apptMsg .= "  💰 " . htmlspecialchars($a->amount_bracket . (!empty($a->amount_bracket_other) ? ' — ' . $a->amount_bracket_other : '')) . "\n";
+                            }
+                            if (!empty($a->urgency)) {
+                                $apptMsg .= "  🚨 " . htmlspecialchars($a->urgency . (!empty($a->urgency_other) ? ' — ' . $a->urgency_other : '')) . "\n";
+                            }
+                            if (!empty($a->appointment_date)) {
+                                $apptMsg .= "  📅 Preferred: " . \Illuminate\Support\Carbon::parse($a->appointment_date)->format('M d, Y h:i A') . "\n";
+                            }
+                        }
+                        $apptMsg .= "\n<i>Full details in portal → Appointments.</i>";
+                        GeneralSettings::sendTelegramNotification($apptMsg, null, $targetChatId);
+                    } catch (\Throwable $e) {
+                        GeneralSettings::sendTelegramNotification("⚠️ Appointments error: " . $e->getMessage(), null, $targetChatId);
+                    }
+                    break;
+
+                case '/find':
+                    $queryText = trim(substr($text, 6));
+                    if ($queryText === '') {
+                        GeneralSettings::sendTelegramNotification("⚠️ Usage: <code>/find &lt;name, email or phone&gt;</code>", null, $targetChatId);
+                        return;
+                    }
+                    $foundUsers = User::where(function ($q) use ($queryText) {
+                        $q->where('name', 'like', "%{$queryText}%")
+                          ->orWhere('email', 'like', "%{$queryText}%")
+                          ->orWhere('phone', 'like', "%{$queryText}%");
+                    })->orderBy('id', 'desc')->take(5)->get();
+                    $foundCases = ClientCase::with('client')->where(function ($q) use ($queryText) {
+                        $q->where('title', 'like', "%{$queryText}%")
+                          ->orWhere('case_number', 'like', "%{$queryText}%");
+                    })->orderBy('id', 'desc')->take(5)->get();
+                    $foundInvoices = Invoice::with('client')->where('invoice_number', 'like', "%{$queryText}%")->orderBy('id', 'desc')->take(5)->get();
+
+                    if ($foundUsers->isEmpty() && $foundCases->isEmpty() && $foundInvoices->isEmpty()) {
+                        GeneralSettings::sendTelegramNotification("🔎 <b>No matches for '{$queryText}'.</b>\nTry a full email, a case/invoice number, or part of a name.", null, $targetChatId);
+                        return;
+                    }
+                    $findMsg = "🔎 <b>Search: " . htmlspecialchars($queryText) . "</b>\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n";
+                    $findKeyboard = ['inline_keyboard' => []];
+                    foreach ($foundUsers as $fu) {
+                        $findMsg .= "👤 <b>" . htmlspecialchars($fu->name) . "</b> (#{$fu->id}) — " . htmlspecialchars($fu->email) . "\n";
+                        $findKeyboard['inline_keyboard'][] = [['text' => '👤 ' . mb_substr($fu->name, 0, 30) . ' — view card', 'callback_data' => "user_info:{$fu->id}"]];
+                    }
+                    foreach ($foundCases as $fc) {
+                        $fcClient = $fc->client ? $fc->client->name : 'N/A';
+                        $findMsg .= "💼 <b>" . htmlspecialchars($fc->case_number ?: ('#' . $fc->id)) . "</b> — " . htmlspecialchars($fc->title ?: 'Case') . " ({$fcClient}) [" . ucfirst($fc->status ?? '') . "]\n";
+                        $findKeyboard['inline_keyboard'][] = [['text' => '💼 ' . mb_substr($fc->case_number ?: ('Case #' . $fc->id), 0, 34) . ' — case card', 'callback_data' => "caseinfo:{$fc->id}"]];
+                    }
+                    foreach ($foundInvoices as $fi) {
+                        $fiClient = $fi->client ? $fi->client->name : 'N/A';
+                        $findMsg .= "🧾 <b>" . htmlspecialchars($fi->invoice_number) . "</b> — $" . number_format($fi->amount, 2) . " ({$fiClient}) [" . ucfirst($fi->status ?? '') . "]\n";
+                    }
+                    $findMsg .= "\n<i>Tap a button below to open a client or case card.</i>";
+                    GeneralSettings::sendTelegramNotification($findMsg, empty($findKeyboard['inline_keyboard']) ? null : $findKeyboard, $targetChatId);
+                    break;
+
+                case '/updateuser':
+                    $target = trim($parts[1] ?? '');
+                    $rest = trim($parts[2] ?? '');
+                    $restParts = $rest !== '' ? explode(' ', $rest, 2) : [];
+                    $field = strtolower(trim($restParts[0] ?? ''));
+                    $value = trim($restParts[1] ?? '');
+                    $editableFields = ['name', 'phone', 'email', 'address'];
+                    $targetUser = $target ? $this->resolveUserRef($target) : null;
+                    if (!$targetUser || !in_array($field, $editableFields, true)) {
+                        GeneralSettings::sendTelegramNotification("⚠️ Usage: <code>/updateuser &lt;id/email&gt; &lt;name|phone|email|address&gt; &lt;value&gt;</code>\n<i>Example:</i> <code>/updateuser john@mail.com phone (555) 123-4567</code>\nOmit the value and the bot will ask you for it.", null, $targetChatId);
+                        return;
+                    }
+                    if ($value === '') {
+                        $this->startFlow($targetChatId, 'updateuser', ['value'], ['user_id' => $targetUser->id, 'field' => $field]);
+                        GeneralSettings::sendTelegramNotification("✏️ <b>Update " . htmlspecialchars($targetUser->name) . "'s {$field}</b>\nCurrent: <code>" . htmlspecialchars((string)($targetUser->{$field} ?? '')) . "</code>\n👉 Reply with the new value (or /cancel to stop):", null, $targetChatId);
+                    } else {
+                        $targetUser->update([$field => $value]);
+                        try { ActivityLog::log('User Updated (Telegram)', "Updated {$field} for {$targetUser->name} (#{$targetUser->id})"); } catch (\Throwable $e) {}
+                        GeneralSettings::sendTelegramNotification("✅ <b>" . htmlspecialchars($targetUser->name) . "'s {$field} updated</b> to <code>" . htmlspecialchars($value) . "</code>.", null, $targetChatId);
+                    }
+                    break;
+
+                case '/addtask':
+                    $staffRef = trim($parts[1] ?? '');
+                    $taskTitle = trim($parts[2] ?? '');
+                    if ($staffRef && $taskTitle) {
+                        $staffUser = $this->resolveUserRef($staffRef);
+                        if (!$staffUser) {
+                            GeneralSettings::sendTelegramNotification("❌ Staff member not found for '{$staffRef}'.", null, $targetChatId);
+                            return;
+                        }
+                        $task = StaffTask::create([
+                            'staff_user_id' => $staffUser->id,
+                            'title' => $taskTitle,
+                            'description' => '',
+                            'due_date' => null,
+                            'status' => 'pending',
+                        ]);
+                        try { ActivityLog::log('Task Created (Telegram)', "Task #{$task->id} \"{$taskTitle}\" assigned to {$staffUser->name}"); } catch (\Throwable $e) {}
+                        GeneralSettings::sendTelegramNotification("✅ <b>Task #{$task->id} assigned to " . htmlspecialchars($staffUser->name) . "</b>\n📋 <i>" . htmlspecialchars($taskTitle) . "</i>", null, $targetChatId);
+                    } elseif ($staffRef) {
+                        $staffUser = $this->resolveUserRef($staffRef);
+                        if (!$staffUser) {
+                            GeneralSettings::sendTelegramNotification("❌ Staff member not found for '{$staffRef}'.", null, $targetChatId);
+                            return;
+                        }
+                        $this->startFlow($targetChatId, 'addtask', ['title', 'due'], ['staff_id' => $staffUser->id]);
+                        GeneralSettings::sendTelegramNotification("📋 <b>New Task for " . htmlspecialchars($staffUser->name) . "</b>\n" . $this->flowStepPrompt('addtask', 'title', []), null, $targetChatId);
+                    } else {
+                        $this->startFlow($targetChatId, 'addtask', ['staff', 'title', 'due'], []);
+                        GeneralSettings::sendTelegramNotification($this->flowStepPrompt('addtask', 'staff', []), null, $targetChatId);
+                    }
+                    break;
+
+                case '/startchat':
+                case '/message':
+                    $ref = trim($parts[1] ?? '');
+                    if (!$ref) {
+                        GeneralSettings::sendTelegramNotification("⚠️ Usage: <code>/startchat &lt;client id/email&gt;</code>\n<i>Example:</i> <code>/startchat john@mail.com</code>", null, $targetChatId);
+                        return;
+                    }
+                    $chatUser = $this->resolveUserRef($ref);
+                    if (!$chatUser) {
+                        GeneralSettings::sendTelegramNotification("❌ User not found for '{$ref}'. Try /find first.", null, $targetChatId);
+                        return;
+                    }
+                    $chatConvo = $this->findUserConversation($chatUser->id);
+                    if (!$chatConvo) {
+                        GeneralSettings::sendTelegramNotification("💬 <b>No chat thread with " . htmlspecialchars($chatUser->name) . " yet.</b>\nOpen that client in the portal chat once and send the first message — after that you can reply here anytime with <code>/startchat</code> or by replying to any alert.", null, $targetChatId);
+                        return;
+                    }
+                    $this->startFlow($targetChatId, 'startchat', ['message'], ['conversation_id' => $chatConvo->id, 'user_name' => $chatUser->name]);
+                    GeneralSettings::sendTelegramNotification($this->flowStepPrompt('startchat', 'message', ['user_name' => $chatUser->name]), null, $targetChatId);
+                    break;
+
+                case '/kyc':
+                    try {
+                        $kycDocs = ClientKycDocument::with('client')->orderBy('id', 'desc')->take(8)->get();
+                        if ($kycDocs->isEmpty()) {
+                            GeneralSettings::sendTelegramNotification("🪪 <b>No KYC documents submitted yet.</b>", null, $targetChatId);
+                            return;
+                        }
+                        $kycMsg = "🪪 <b>Latest Client KYC Documents</b>\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n";
+                        foreach ($kycDocs as $kd) {
+                            $kdClient = $kd->client ? $kd->client->name : 'Unknown client';
+                            $kycMsg .= "• <b>" . htmlspecialchars($kd->document_type ?: 'Document') . "</b> — " . htmlspecialchars($kdClient) . "\n"
+                                     . "  └ Status: <b>" . ucfirst($kd->status ?? 'pending') . "</b> • " . ($kd->created_at ? $kd->created_at->format('M d, Y') : '') . "\n";
+                        }
+                        $kycMsg .= "\n<i>Review files in portal → Clients → KYC.</i>";
+                        GeneralSettings::sendTelegramNotification($kycMsg, null, $targetChatId);
+                    } catch (\Throwable $e) {
+                        GeneralSettings::sendTelegramNotification("⚠️ KYC error: " . $e->getMessage(), null, $targetChatId);
+                    }
+                    break;
+
+                case '/activity':
+                    try {
+                        $logs = ActivityLog::orderBy('id', 'desc')->take(8)->get();
+                        if ($logs->isEmpty()) {
+                            GeneralSettings::sendTelegramNotification("📜 <b>No recent activity recorded.</b>", null, $targetChatId);
+                            return;
+                        }
+                        $actMsg = "📜 <b>Recent Admin Activity</b>\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n";
+                        foreach ($logs as $lg) {
+                            $actMsg .= "• <b>" . htmlspecialchars($lg->action ?? 'Activity') . "</b>"
+                                     . (!empty($lg->description) ? " — " . htmlspecialchars(mb_substr($lg->description, 0, 90)) : '')
+                                     . "\n  └ " . ($lg->created_at ? $lg->created_at->format('M d, H:i') : '') . "\n";
+                        }
+                        GeneralSettings::sendTelegramNotification($actMsg, null, $targetChatId);
+                    } catch (\Throwable $e) {
+                        GeneralSettings::sendTelegramNotification("⚠️ Activity error: " . $e->getMessage(), null, $targetChatId);
+                    }
+                    break;
+
                 default:
                     GeneralSettings::sendTelegramNotification("❓ Unknown command. Type <b>/help</b> for list of commands.", null, $targetChatId);
                     break;
@@ -832,6 +1294,556 @@ class TelegramWebhookController extends Controller
         } catch (\Throwable $e) {
             Log::error('Telegram command error: ' . $e->getMessage());
             GeneralSettings::sendTelegramNotification("⚠️ Error executing command: " . $e->getMessage(), null, $targetChatId);
+        }
+    }
+
+    // ============ Guided reply-based flows (Cache-backed, 30 min TTL) ============
+
+    private function tgFlowKey($chatId)
+    {
+        return 'tg_flow_' . $chatId;
+    }
+
+    private function startFlow($chatId, $name, $steps, $data = [])
+    {
+        Cache::put($this->tgFlowKey($chatId), [
+            'name' => $name,
+            'steps' => $steps,
+            'index' => 0,
+            'data' => $data,
+        ], now()->addMinutes(30));
+    }
+
+    private function clearFlow($chatId)
+    {
+        if ($chatId) {
+            Cache::forget($this->tgFlowKey($chatId));
+        }
+    }
+
+    private function flowStepPrompt($name, $step, $data = [])
+    {
+        $prompts = [
+            'addcase' => [
+                'client' => "📁 <b>New Case — Who is the client?</b>\nReply with client ID, email, or name.\n<i>Example: 12 or john@mail.com</i>\n/cancel to stop.",
+                'title' => "📁 <b>New Case — Case title</b>\nReply with a short title, e.g. <code>IRS Audit Defense 2024</code>",
+                'description' => "📁 <b>New Case — Details</b>\nReply with a short description, or <code>skip</code>.",
+                'attorney' => "📁 <b>New Case — Attorney</b>\nReply with attorney ID/email/name, or <code>skip</code>.",
+            ],
+            'newinvoice' => [
+                'client' => "🧾 <b>New Invoice — Client?</b>\nReply with client ID, email, or name.",
+                'case' => "🧾 <b>New Invoice — Related case?</b>\nReply with case ID or CS-number, or <code>skip</code>.",
+                'amount' => "🧾 <b>New Invoice — Amount ($)</b>\nReply with the amount, e.g. <code>2500</code>",
+                'description' => "🧾 <b>New Invoice — Description</b>\nReply with a short description, or <code>skip</code>.",
+                'due' => "🧾 <b>New Invoice — Due date</b>\nReply like <code>2026-12-20</code>, or <code>skip</code> (= 14 days from today).",
+            ],
+            'casestatus' => [
+                'case' => "💼 <b>Set Case Status — Which case?</b>\nReply with case ID or CS-number.\n/cancel to stop.",
+                'status' => "💼 <b>New status?</b>\nReply: <code>pending</code>, <code>active</code>, <code>suspended</code> or <code>resolved</code>.",
+            ],
+            'addtask' => [
+                'staff' => "📋 <b>New Task — Assign to which staff member?</b>\nReply with staff ID, email, or name.",
+                'title' => "📋 <b>New Task — Title</b>\nReply with the task title.",
+                'due' => "📋 <b>New Task — Due date</b>\nReply like <code>2026-12-20</code>, or <code>skip</code>.",
+            ],
+            'updateuser' => [
+                'value' => "✏️ Reply with the new value:",
+            ],
+            'startchat' => [
+                'message' => "💬 <b>Message to " . htmlspecialchars($data['user_name'] ?? 'client') . "</b>\nType your message now — it will post straight into their chat thread.\n/cancel to stop.",
+            ],
+            'setfield' => [
+                'value' => "✏️ Reply with the new value:",
+            ],
+        ];
+
+        return $prompts[$name][$step] ?? "👉 Reply with your answer (or /cancel to stop):";
+    }
+
+    /**
+     * Advance an active guided flow with the admin's plain-text reply.
+     * Returns true when the message was consumed by a flow.
+     */
+    private function advanceFlow($chatId, $text)
+    {
+        $flow = Cache::get($this->tgFlowKey($chatId));
+        if (!$flow || empty($flow['steps'])) {
+            return false;
+        }
+
+        $text = trim($text);
+        if ($text === '') {
+            return true;
+        }
+
+        $stepName = $flow['steps'][$flow['index']] ?? null;
+        if ($stepName === null) {
+            $this->clearFlow($chatId);
+            return false;
+        }
+
+        try {
+            $retry = null;
+            $isSkip = strtolower($text) === 'skip';
+
+            if ($flow['name'] === 'addcase' && $stepName === 'client') {
+                $client = $this->resolveUserRef($text);
+                if (!$client) {
+                    $retry = "❌ No client found for '{$text}'. Try /find first, then reply with ID or email.";
+                } else {
+                    $flow['data']['client_id'] = $client->id;
+                }
+            } elseif ($flow['name'] === 'addcase' && $stepName === 'attorney' && !$isSkip) {
+                $attorney = $this->resolveUserRef($text);
+                if (!$attorney) {
+                    $retry = "❌ No attorney found for '{$text}'. Reply with ID/email/name, or <code>skip</code>.";
+                } else {
+                    $flow['data']['attorney_id'] = $attorney->id;
+                }
+            } elseif ($flow['name'] === 'newinvoice' && $stepName === 'client') {
+                $client = $this->resolveUserRef($text);
+                if (!$client) {
+                    $retry = "❌ No client found for '{$text}'. Try /find first, then reply with ID or email.";
+                } else {
+                    $flow['data']['client_id'] = $client->id;
+                }
+            } elseif ($flow['name'] === 'newinvoice' && $stepName === 'case' && !$isSkip) {
+                $case = $this->resolveCaseRef($text);
+                if (!$case) {
+                    $retry = "❌ No case found for '{$text}'. Reply with case ID/CS-number, or <code>skip</code>.";
+                } else {
+                    $flow['data']['case_id'] = $case->id;
+                }
+            } elseif ($flow['name'] === 'newinvoice' && $stepName === 'amount') {
+                $cleanAmount = str_replace(['$', ','], '', $text);
+                if (!is_numeric($cleanAmount) || floatval($cleanAmount) <= 0) {
+                    $retry = "❌ '{$text}' is not a valid amount. Reply with a number like <code>2500</code>.";
+                } else {
+                    $flow['data']['amount'] = floatval($cleanAmount);
+                }
+            } elseif ($flow['name'] === 'newinvoice' && $stepName === 'due' && !$isSkip) {
+                if (!strtotime($text)) {
+                    $retry = "❌ Couldn't read that date. Reply like <code>2026-12-20</code>, or <code>skip</code>.";
+                } else {
+                    $flow['data']['due_date'] = date('Y-m-d', strtotime($text));
+                }
+            } elseif ($flow['name'] === 'casestatus' && $stepName === 'case') {
+                $case = $this->resolveCaseRef($text);
+                if (!$case) {
+                    $retry = "❌ No case found for '{$text}'. Reply with case ID or CS-number.";
+                } else {
+                    $flow['data']['case_id'] = $case->id;
+                }
+            } elseif ($flow['name'] === 'casestatus' && $stepName === 'status') {
+                if (!in_array(strtolower($text), ['pending', 'active', 'suspended', 'resolved'], true)) {
+                    $retry = "❌ '{$text}' isn't a valid status. Reply: <code>pending</code>, <code>active</code>, <code>suspended</code> or <code>resolved</code>.";
+                }
+            } elseif ($flow['name'] === 'addtask' && $stepName === 'staff') {
+                $staff = $this->resolveUserRef($text);
+                if (!$staff) {
+                    $retry = "❌ No staff member found for '{$text}'. Reply with ID, email or name.";
+                } else {
+                    $flow['data']['staff_id'] = $staff->id;
+                }
+            } elseif ($flow['name'] === 'addtask' && $stepName === 'due' && !$isSkip) {
+                if (!strtotime($text)) {
+                    $retry = "❌ Couldn't read that date. Reply like <code>2026-12-20</code>, or <code>skip</code>.";
+                }
+            }
+
+            if ($retry) {
+                GeneralSettings::sendTelegramNotification($retry . "\n\n" . $this->flowStepPrompt($flow['name'], $stepName, $flow['data']), null, $chatId);
+                return true;
+            }
+
+            $flow['data'][$stepName] = $text;
+            $flow['index']++;
+
+            if ($flow['index'] < count($flow['steps'])) {
+                Cache::put($this->tgFlowKey($chatId), $flow, now()->addMinutes(30));
+                GeneralSettings::sendTelegramNotification($this->flowStepPrompt($flow['name'], $flow['steps'][$flow['index']], $flow['data']), null, $chatId);
+                return true;
+            }
+
+            $this->clearFlow($chatId);
+            $this->finishFlow($flow['name'], $flow['data'], $chatId);
+            return true;
+        } catch (\Throwable $e) {
+            Log::error('Telegram flow error: ' . $e->getMessage());
+            $this->clearFlow($chatId);
+            GeneralSettings::sendTelegramNotification("⚠️ Flow error: " . $e->getMessage() . "\nType /cancel and try again.", null, $chatId);
+            return true;
+        }
+    }
+
+    private function finishFlow($name, $data, $chatId)
+    {
+        if ($name === 'setfield') {
+            $res = $this->applySettingField($data['field'] ?? '', $data['value'] ?? '');
+            GeneralSettings::sendTelegramNotification($res['message'], null, $chatId);
+            return;
+        }
+
+        if ($name === 'updateuser') {
+            $user = User::find($data['user_id'] ?? 0);
+            $field = $data['field'] ?? '';
+            if ($user && in_array($field, ['name', 'phone', 'email', 'address'], true)) {
+                $user->update([$field => $data['value'] ?? '']);
+                try { ActivityLog::log('User Updated (Telegram)', "Updated {$field} for {$user->name} (#{$user->id})"); } catch (\Throwable $e) {}
+                GeneralSettings::sendTelegramNotification("✅ <b>" . htmlspecialchars($user->name) . "'s {$field} updated</b> to <code>" . htmlspecialchars($data['value'] ?? '') . "</code>.", null, $chatId);
+            }
+            return;
+        }
+
+        if ($name === 'startchat') {
+            $res = TelegramApprovalService::sendClientReplyFromTelegram($data['conversation_id'] ?? 0, $data['message'] ?? '');
+            GeneralSettings::sendTelegramNotification(($res['success'] ? '✅ ' : '⚠️ ') . $res['message'], null, $chatId);
+            return;
+        }
+
+        if ($name === 'casestatus') {
+            $case = ClientCase::find($data['case_id'] ?? 0);
+            $status = strtolower(trim($data['status'] ?? 'active'));
+            if ($case && in_array($status, ['pending', 'active', 'suspended', 'resolved'], true)) {
+                $case->update(['status' => $status]);
+                try { ActivityLog::log('Case Status Updated (Telegram)', 'Case ' . $case->case_number . ' -> ' . strtoupper($status)); } catch (\Throwable $e) {}
+                GeneralSettings::sendTelegramNotification("✅ <b>Case {$case->case_number} status set to " . ucfirst($status) . ".</b>", null, $chatId);
+                $this->sendCaseCard($case->id, $chatId);
+            }
+            return;
+        }
+
+        if ($name === 'addcase') {
+            do {
+                $caseNumber = 'CS-' . rand(100000, 999999);
+            } while (ClientCase::where('case_number', $caseNumber)->exists());
+
+            $description = (strtolower(trim($data['description'] ?? '')) === 'skip') ? '' : ($data['description'] ?? '');
+            $case = ClientCase::create([
+                'case_number' => $caseNumber,
+                'title' => $data['title'] ?? 'New Case',
+                'description' => $description,
+                'client_id' => $data['client_id'] ?? null,
+                'attorney_id' => $data['attorney_id'] ?? null,
+                'status' => 'active',
+            ]);
+            try { ActivityLog::log('Case Created (Telegram)', 'Created case ' . $case->case_number . ': "' . $case->title . '"'); } catch (\Throwable $e) {}
+            $client = $case->client;
+            GeneralSettings::sendTelegramNotification("✅ <b>Case {$caseNumber} created</b>" . ($client ? " for <b>" . htmlspecialchars($client->name) . "</b>" : '') . "\n📋 <i>" . htmlspecialchars($case->title) . "</i>", null, $chatId);
+            $this->sendCaseCard($case->id, $chatId);
+            return;
+        }
+
+        if ($name === 'newinvoice') {
+            do {
+                $invoiceNumber = 'INV-' . rand(100000, 999999);
+            } while (Invoice::where('invoice_number', $invoiceNumber)->exists());
+
+            $description = (strtolower(trim($data['description'] ?? '')) === 'skip') ? '' : ($data['description'] ?? '');
+            $invoice = Invoice::create([
+                'invoice_number' => $invoiceNumber,
+                'client_id' => $data['client_id'] ?? null,
+                'case_id' => $data['case_id'] ?? null,
+                'amount' => floatval(str_replace(['$', ','], '', (string)($data['amount'] ?? 0))),
+                'due_date' => $data['due_date'] ?? now()->addDays(14)->toDateString(),
+                'status' => 'unpaid',
+                'description' => $description,
+            ]);
+            try { ActivityLog::log('Invoice Created (Telegram)', 'Generated invoice ' . $invoice->invoice_number . ' for ' . ($invoice->client->name ?? 'client')); } catch (\Throwable $e) {}
+            GeneralSettings::sendTelegramNotification("✅ <b>Invoice {$invoiceNumber} created</b> — $" . number_format($invoice->amount, 2) . " due " . \Illuminate\Support\Carbon::parse($invoice->due_date)->format('M d, Y') . ".", null, $chatId);
+            $this->sendInvoiceCard($invoice, $chatId);
+            return;
+        }
+
+        if ($name === 'addtask') {
+            $dueRaw = trim($data['due'] ?? '');
+            $task = StaffTask::create([
+                'staff_user_id' => $data['staff_id'] ?? null,
+                'title' => $data['title'] ?? 'New Task',
+                'description' => '',
+                'due_date' => ($dueRaw === '' || strtolower($dueRaw) === 'skip') ? null : date('Y-m-d', strtotime($dueRaw)),
+                'status' => 'pending',
+            ]);
+            try { ActivityLog::log('Task Created (Telegram)', "Task #{$task->id} \"{$task->title}\" created"); } catch (\Throwable $e) {}
+            $staff = $task->user;
+            GeneralSettings::sendTelegramNotification("✅ <b>Task #{$task->id} created</b>" . ($staff ? " for <b>" . htmlspecialchars($staff->name) . "</b>" : '') . "\n📋 <i>" . htmlspecialchars($task->title) . "</i>", null, $chatId);
+            return;
+        }
+    }
+
+    private function resolveUserRef($ref)
+    {
+        $ref = trim((string)$ref);
+        if ($ref === '') {
+            return null;
+        }
+        if (is_numeric($ref)) {
+            return User::find(intval($ref));
+        }
+        if (strpos($ref, '@') !== false) {
+            return User::where('email', $ref)->first();
+        }
+        return User::where('name', 'like', "%{$ref}%")->orderBy('id', 'asc')->first();
+    }
+
+    private function resolveCaseRef($ref)
+    {
+        $ref = trim((string)$ref);
+        if ($ref === '') {
+            return null;
+        }
+        if (is_numeric($ref)) {
+            return ClientCase::with(['client', 'attorney'])->find(intval($ref));
+        }
+        $case = ClientCase::with(['client', 'attorney'])->where('case_number', $ref)->first();
+        if (!$case) {
+            $case = ClientCase::with(['client', 'attorney'])->where('title', 'like', "%{$ref}%")->orderBy('id', 'desc')->first();
+        }
+        return $case;
+    }
+
+    private function resolveInvoiceRef($ref)
+    {
+        $ref = trim((string)$ref);
+        if ($ref === '') {
+            return null;
+        }
+        if (is_numeric($ref)) {
+            return Invoice::with(['client', 'clientCase'])->find(intval($ref));
+        }
+        return Invoice::with(['client', 'clientCase'])->where('invoice_number', $ref)->first();
+    }
+
+    private function findUserConversation($userId)
+    {
+        return Conversation::whereHas('user', function ($q) use ($userId) {
+            $q->where('users.id', $userId);
+        })->orderBy('updated_at', 'desc')->first();
+    }
+
+    private function sendCaseCard($ref, $chatId)
+    {
+        $case = $ref instanceof ClientCase ? $ref : $this->resolveCaseRef($ref);
+        if (!$case) {
+            GeneralSettings::sendTelegramNotification("❌ Case not found for '{$ref}'. Try /find or /cases.", null, $chatId);
+            return;
+        }
+
+        $clientName = $case->client ? $case->client->name : 'N/A';
+        $attorneyName = $case->attorney ? $case->attorney->name : 'Unassigned';
+        $msg = "💼 <b>Case " . htmlspecialchars($case->case_number ?: ('#' . $case->id)) . "</b>\n"
+             . "━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
+             . "📋 <b>Title:</b> " . htmlspecialchars($case->title ?: '—') . "\n"
+             . "👤 <b>Client:</b> " . htmlspecialchars($clientName) . "\n"
+             . "👔 <b>Attorney:</b> " . htmlspecialchars($attorneyName) . "\n"
+             . "📌 <b>Status:</b> " . ucfirst($case->status ?? '—') . (!empty($case->lifecycle_stage) ? " (" . htmlspecialchars($case->lifecycle_stage) . ")" : '') . "\n"
+             . "📅 <b>Court Date:</b> " . (!empty($case->court_date) ? \Illuminate\Support\Carbon::parse($case->court_date)->format('M d, Y') : '—') . "\n"
+             . "💰 <b>Claim:</b> $" . number_format(floatval($case->claim_amount ?? 0), 2) . "\n"
+             . "📊 <b>Progress:</b> " . intval($case->progress_percent ?? 0) . "%\n\n"
+             . "👇 <b>Tap to set status:</b>";
+
+        $keyboard = [
+            'inline_keyboard' => [
+                [
+                    ['text' => '⏳ Pending', 'callback_data' => "cstat:{$case->id}:pending"],
+                    ['text' => '🟢 Active', 'callback_data' => "cstat:{$case->id}:active"],
+                ],
+                [
+                    ['text' => '⏸ Suspended', 'callback_data' => "cstat:{$case->id}:suspended"],
+                    ['text' => '✅ Resolved', 'callback_data' => "cstat:{$case->id}:resolved"],
+                ],
+                [
+                    ['text' => '📄 Documents', 'callback_data' => "casedocs:{$case->id}"],
+                ],
+            ]
+        ];
+        if (!empty($case->client_id)) {
+            $keyboard['inline_keyboard'][2][] = ['text' => '👤 Client card', 'callback_data' => "user_info:{$case->client_id}"];
+        }
+
+        GeneralSettings::sendTelegramNotification($msg, $keyboard, $chatId);
+    }
+
+    private function sendInvoiceCard($invoice, $chatId)
+    {
+        $clientName = $invoice->client ? $invoice->client->name : 'Client';
+        $caseRef = $invoice->clientCase ? ($invoice->clientCase->case_number ?: ('#' . $invoice->clientCase->id)) : '—';
+        $msg = "🧾 <b>Invoice " . htmlspecialchars($invoice->invoice_number) . "</b>\n"
+             . "━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
+             . "👤 <b>Client:</b> " . htmlspecialchars($clientName) . "\n"
+             . "💰 <b>Amount:</b> $" . number_format($invoice->amount, 2) . "\n"
+             . "📌 <b>Status:</b> " . ucfirst($invoice->status ?? '—') . "\n"
+             . "📅 <b>Due:</b> " . (!empty($invoice->due_date) ? \Illuminate\Support\Carbon::parse($invoice->due_date)->format('M d, Y') : '—') . "\n"
+             . "💼 <b>Case:</b> " . htmlspecialchars($caseRef) . "\n"
+             . (!empty($invoice->description) ? "📝 <b>Details:</b> " . htmlspecialchars(mb_substr($invoice->description, 0, 160)) . "\n" : "");
+
+        $row = [];
+        if (strtolower($invoice->status ?? '') !== 'paid') {
+            $row[] = ['text' => '✅ Mark Paid', 'callback_data' => "invpaid:{$invoice->id}"];
+        }
+        $row[] = ['text' => '📧 Email Client', 'callback_data' => "invmail:{$invoice->id}"];
+        $keyboard = ['inline_keyboard' => [$row]];
+        if (!empty($invoice->case_id)) {
+            $keyboard['inline_keyboard'][] = [['text' => '💼 View Case', 'callback_data' => "caseinfo:{$invoice->case_id}"]];
+        }
+
+        GeneralSettings::sendTelegramNotification($msg, $keyboard, $chatId);
+    }
+
+    private function sendInvoiceEmail($invoice)
+    {
+        try {
+            $client = $invoice->client;
+            if (!$client || empty($client->email)) {
+                return false;
+            }
+            $subject = "Invoice Statement: " . $invoice->invoice_number;
+            $bodyText = "We are pleased to submit the following invoice statement for professional services rendered to your account. Please find the summary below:\n\n"
+                . "Invoice Number : " . $invoice->invoice_number . "\n"
+                . "Amount Due : $" . number_format($invoice->amount, 2) . "\n"
+                . "Due Date : " . (!empty($invoice->due_date) ? \Illuminate\Support\Carbon::parse($invoice->due_date)->format('M d, Y') : 'N/A') . "\n"
+                . "Payment Status : " . strtoupper($invoice->status ?? '') . "\n";
+            if ($invoice->description) {
+                $bodyText .= "\n" . $invoice->description . "\n";
+            }
+            $bodyText .= "\nTo view the complete itemized invoice, download a PDF statement, or print layout receipts, please log into your dashboard portal at your convenience.\n"
+                . "Dashboard Link : " . route('client.invoices.show', $invoice->id) . "\n\n"
+                . "If you have any questions or require modifications, please contact our billing support office.";
+
+            \Illuminate\Support\Facades\Mail::raw($bodyText, function ($m) use ($client, $subject) {
+                $m->to($client->email)->subject($subject);
+            });
+            try { ActivityLog::log('Invoice Email Sent (Telegram)', 'Sent invoice statement ' . $invoice->invoice_number . ' to client ' . $client->name); } catch (\Throwable $e) {}
+            return true;
+        } catch (\Throwable $e) {
+            Log::error('Telegram invoice email failed: ' . $e->getMessage());
+            return false;
+        }
+    }
+
+    private function settingFieldLabels()
+    {
+        return [
+            'address' => ['column' => 'company_address', 'label' => 'Office Address'],
+            'phone' => ['column' => 'company_phone', 'label' => 'Phone Number'],
+            'email' => ['column' => 'company_email', 'label' => 'Email Address'],
+            'whatsapp' => ['column' => 'whatsapp_number', 'label' => 'WhatsApp Number'],
+            'hours' => ['column' => null, 'label' => 'Business Hours'],
+            'sitename' => ['column' => 'site_name', 'label' => 'Site Name'],
+            'tagline' => ['column' => 'site_tag_line', 'label' => 'Site Tagline'],
+        ];
+    }
+
+    private function currentSettingValue($field)
+    {
+        if ($field === 'address') {
+            return GeneralSettings::getCompanyAddress();
+        }
+        if ($field === 'phone') {
+            return GeneralSettings::getCompanyPhone();
+        }
+        if ($field === 'email') {
+            return GeneralSettings::getCompanyEmail();
+        }
+        if ($field === 'whatsapp') {
+            return GeneralSettings::getWhatsappNumber();
+        }
+        if ($field === 'hours') {
+            try {
+                $page = \App\Models\PageSettings::where('name', 'contact')->first();
+                $section = $page ? $page->sections()->where('name', 'business_hour')->first() : null;
+                if ($section) {
+                    $one = trim((string)($section->line_one ?? ''));
+                    $two = trim((string)($section->line_two ?? ''));
+                    $combined = trim($one . ($two !== '' ? ' | ' . $two : ''));
+                    if ($combined !== '') {
+                        return $combined;
+                    }
+                }
+            } catch (\Throwable $e) {}
+            return 'Not set';
+        }
+        if ($field === 'sitename') {
+            $gs = GeneralSettings::first();
+            return $gs && !empty($gs->site_name) ? $gs->site_name : config('app.name', 'Your CPA Expert');
+        }
+        if ($field === 'tagline') {
+            $gs = GeneralSettings::first();
+            return $gs ? (string)($gs->site_tag_line ?? '') : '';
+        }
+        return '';
+    }
+
+    private function applySettingField($field, $value)
+    {
+        $labels = $this->settingFieldLabels();
+        $value = trim((string)$value);
+        if (!isset($labels[$field])) {
+            return ['success' => false, 'message' => "⚠️ Unknown setting '{$field}'.\nUse: address, phone, email, whatsapp, hours, sitename or tagline."];
+        }
+        if ($value === '') {
+            return ['success' => false, 'message' => "⚠️ Empty value — nothing changed.\nUsage: <code>/setsetting {$field} &lt;new value&gt;</code>"];
+        }
+
+        $column = $labels[$field]['column'];
+        if ($column) {
+            $gs = GeneralSettings::first() ?: new GeneralSettings;
+            $gs->{$column} = $value;
+            $gs->save();
+        }
+
+        $this->syncContactSections($field, $value);
+
+        try { ActivityLog::log('Setting Updated (Telegram)', $labels[$field]['label'] . ' set to: ' . $value); } catch (\Throwable $e) {}
+
+        return [
+            'success' => true,
+            'message' => "✅ <b>" . $labels[$field]['label'] . " updated!</b>\nNew value: <code>" . htmlspecialchars($value) . "</code>\n<i>Live now on the website contact page, header &amp; footer.</i>",
+        ];
+    }
+
+    private function syncContactSections($field, $value)
+    {
+        try {
+            $page = \App\Models\PageSettings::where('name', 'contact')->first();
+            if (!$page) {
+                return;
+            }
+            $section = function ($name) use ($page) {
+                return $page->sections()->where('name', $name)->first();
+            };
+
+            if ($field === 'address') {
+                $s = $section('contact_info');
+                if ($s) {
+                    $s->update(['line_one' => $value]);
+                }
+            } elseif ($field === 'phone') {
+                $s = $section('contact_info');
+                if ($s) {
+                    $s->update(['line_two' => $value]);
+                }
+                $e = $section('email');
+                if ($e) {
+                    $e->update(['line_two' => $value]);
+                }
+            } elseif ($field === 'email') {
+                $e = $section('email');
+                if ($e) {
+                    $e->update(['line_one' => $value]);
+                }
+            } elseif ($field === 'hours') {
+                $s = $section('business_hour');
+                if ($s) {
+                    $lines = array_map('trim', explode('|', $value, 2));
+                    $s->update([
+                        'line_one' => $lines[0] ?? $value,
+                        'line_two' => $lines[1] ?? '',
+                    ]);
+                }
+            }
+        } catch (\Throwable $e) {
+            Log::warning('Telegram syncContactSections failed: ' . $e->getMessage());
         }
     }
 

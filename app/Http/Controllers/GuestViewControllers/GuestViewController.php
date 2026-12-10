@@ -641,30 +641,66 @@ class GuestViewController extends Controller
     //===============  Store Appointment ================//
     public function storeAppointment(Request $request){
         try{
-            $requests = $request->all();
+            $validated = $request->validate([
+                'name' => 'required|string|max:255',
+                'phone' => 'required|string|max:50',
+                'email' => 'required|email|max:255',
+                'date' => 'nullable|date',
+                'description' => 'nullable|string|max:5000',
+                'service_type' => 'nullable|string|max:255',
+                'service_type_other' => 'nullable|string|max:255',
+                'amount_bracket' => 'nullable|string|max:255',
+                'amount_bracket_other' => 'nullable|string|max:255',
+                'urgency' => 'nullable|string|max:255',
+                'urgency_other' => 'nullable|string|max:255',
+            ]);
 
-            // Enrich message with calculator assessment answers if present
-            $serviceType = $request->input('service_type');
-            $amountBracket = $request->input('amount_bracket');
-            $urgency = $request->input('urgency');
+            $serviceType = $validated['service_type'] ?? null;
+            $amountBracket = $validated['amount_bracket'] ?? null;
+            $urgency = $validated['urgency'] ?? null;
+            $serviceOther = $validated['service_type_other'] ?? null;
+            $amountOther = $validated['amount_bracket_other'] ?? null;
+            $urgencyOther = $validated['urgency_other'] ?? null;
 
+            $displayAnswer = function ($value, $other) {
+                if (!$value) {
+                    return 'N/A';
+                }
+                return $value . (!empty($other) ? ' — ' . $other : '');
+            };
+
+            $userDescription = trim($validated['description'] ?? '');
+            $description = $userDescription;
             if ($serviceType || $amountBracket || $urgency) {
-                $assessmentNotes = "\n\n--- [CPA Intake Assessment] ---\n"
-                    . "• Issue: " . ($serviceType ?: 'N/A') . "\n"
-                    . "• Disputed Bracket: " . ($amountBracket ?: 'N/A') . "\n"
-                    . "• Urgency: " . ($urgency ?: 'Standard') . "\n";
-                $requests['message'] = ($requests['message'] ?? ($requests['description'] ?? '')) . $assessmentNotes;
+                $assessmentNotes = "\n\n--- [Quick Assessment] ---\n"
+                    . "• Issue: " . $displayAnswer($serviceType, $serviceOther) . "\n"
+                    . "• Amount involved: " . $displayAnswer($amountBracket, $amountOther) . "\n"
+                    . "• Urgency: " . $displayAnswer($urgency, $urgencyOther) . "\n";
+                $description = trim($userDescription . $assessmentNotes);
             }
 
-            $appointment = Appointment::create($requests);
+            $appointment = Appointment::create([
+                'name' => $validated['name'],
+                'phone' => $validated['phone'],
+                'email' => $validated['email'],
+                'appointment_date' => $validated['date'] ?? null,
+                'service_type' => $serviceType,
+                'service_type_other' => $serviceOther,
+                'amount_bracket' => $amountBracket,
+                'amount_bracket_other' => $amountOther,
+                'urgency' => $urgency,
+                'urgency_other' => $urgencyOther,
+                'description' => $description !== '' ? $description : 'Quick assessment submission',
+                'status' => 1,
+            ]);
 
             // Telegram Notification with Assessment Highlights
             try {
                 $escapedName = htmlspecialchars($appointment->name, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
                 $escapedEmail = htmlspecialchars($appointment->email, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
                 $escapedPhone = htmlspecialchars($appointment->phone ?: 'N/A', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-                $escapedService = htmlspecialchars($serviceType ?: 'General Practice Consultation', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-                $escapedBracket = htmlspecialchars($amountBracket ?: 'N/A', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+                $escapedService = htmlspecialchars($displayAnswer($serviceType, $serviceOther), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+                $escapedBracket = htmlspecialchars($displayAnswer($amountBracket, $amountOther), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
                 
                 $telMsg = "📅 <b>New Consultation Intake Received</b>\n\n"
                         . "👤 <b>Name:</b> {$escapedName}\n"
@@ -672,7 +708,8 @@ class GuestViewController extends Controller
                         . "📞 <b>Phone:</b> {$escapedPhone}\n"
                         . "⚖️ <b>Matter:</b> {$escapedService}\n"
                         . "💰 <b>Bracket:</b> {$escapedBracket}\n"
-                        . "🚨 <b>Urgency:</b> " . htmlspecialchars($urgency ?: 'Standard', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "\n"
+                        . "🚨 <b>Urgency:</b> " . htmlspecialchars($displayAnswer($urgency, $urgencyOther), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "\n"
+                        . ($appointment->appointment_date ? "📅 <b>Preferred Time:</b> " . htmlspecialchars($appointment->appointment_date->format('M d, Y h:i A'), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "\n" : "")
                         . "📅 <b>Time:</b> " . now()->format('Y-m-d H:i:s') . "\n";
 
                 $keyboard = [

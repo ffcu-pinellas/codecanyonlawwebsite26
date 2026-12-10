@@ -101,7 +101,7 @@
                             </div>
                             <div class="content">
                                 <h5>{{clean($contact?$contact->title:'')}}</h5>
-                                <p>{{ $contact?$contact->line_one:''}}<br> {{ $contact?$contact->line_two:''}}</p>
+                                <p>{{ \App\Models\GeneralSettings::getCompanyAddress() }}<br> {{ \App\Models\GeneralSettings::getCompanyPhone() }}</p>
                             </div>
                         </div>
                     @endif
@@ -112,8 +112,8 @@
                                 <i class="icofont-clock-time"></i>
                             </div>
                             <div class="content">
-                                <p>{{clean($businessInfo?$businessInfo->line_one:'')}}
-                                <br>{{clean($businessInfo?$businessInfo->line_two:'')}}</p>
+                                <p>{{clean($businessInfo && $businessInfo->line_one?$businessInfo->line_one:'Monday – Friday: 9:00 AM – 6:00 PM')}}
+                                <br>{{clean($businessInfo && $businessInfo->line_two?$businessInfo->line_two:'Saturday – Sunday: By Appointment')}}</p>
                             </div>
                         </div>
                     @endif
@@ -124,7 +124,7 @@
                                 <i class="icofont-ui-email"></i>
                             </div>
                             <div class="content">
-                                <p>{{clean($emailInfo?$emailInfo->line_one:'')}}<br>{{clean($emailInfo?$emailInfo->line_two:'')}}
+                                <p>{{ \App\Models\GeneralSettings::getCompanyEmail() }}<br>{{ \App\Models\GeneralSettings::getCompanyPhone() }}
                                 </p>
                             </div>
                         </div>
