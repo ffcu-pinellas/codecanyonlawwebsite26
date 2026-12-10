@@ -72,18 +72,9 @@ class GeneralSettings extends Model
             return null;
         }
 
-        try {
-            $url = "https://api.telegram.org/bot{$botToken}/sendMessage";
-            $payload = [
-                'chat_id' => $chatId,
-                'text' => $message,
-                'parse_mode' => 'HTML',
-            ];
+        $url = "https://api.telegram.org/bot{$botToken}/sendMessage";
 
-            if (!empty($replyMarkup)) {
-                $payload['reply_markup'] = is_array($replyMarkup) ? json_encode($replyMarkup) : $replyMarkup;
-            }
-
+        $doPost = function ($payload) use ($url) {
             $ch = curl_init($url);
             curl_setopt($ch, CURLOPT_POST, true);
             curl_setopt($ch, CURLOPT_POSTFIELDS, http_build_query($payload));
@@ -93,35 +84,78 @@ class GeneralSettings extends Model
             curl_setopt($ch, CURLOPT_TIMEOUT, 4);
             $response = curl_exec($ch);
             curl_close($ch);
+            return $response ? json_decode($response, true) : null;
+        };
 
-            if ($response) {
-                $resData = json_decode($response, true);
-                if (is_array($resData) && ($resData['ok'] ?? false)) {
-                    return $resData;
-                }
-                
-                // If Telegram rejected due to HTML parse error (e.g. unescaped & or tags), retry as clean plain text!
-                $plainText = strip_tags(str_replace(['<br>', '<br/>', '<br />', '</p>', '</div>', '</li>'], "\n", $message));
-                $plainPayload = [
-                    'chat_id' => $chatId,
-                    'text' => $plainText,
-                ];
-                if (!empty($replyMarkup)) {
-                    $plainPayload['reply_markup'] = is_array($replyMarkup) ? json_encode($replyMarkup) : $replyMarkup;
-                }
-
-                $ch2 = curl_init($url);
-                curl_setopt($ch2, CURLOPT_POST, true);
-                curl_setopt($ch2, CURLOPT_POSTFIELDS, http_build_query($plainPayload));
-                curl_setopt($ch2, CURLOPT_RETURNTRANSFER, true);
-                curl_setopt($ch2, CURLOPT_SSL_VERIFYPEER, false);
-                curl_setopt($ch2, CURLOPT_CONNECTTIMEOUT, 3);
-                curl_setopt($ch2, CURLOPT_TIMEOUT, 4);
-                $response2 = curl_exec($ch2);
-                curl_close($ch2);
-
-                return $response2 ? json_decode($response2, true) : null;
+        $sendOne = function ($text, $withMarkup) use ($doPost, $chatId, $replyMarkup) {
+            $payload = [
+                'chat_id' => $chatId,
+                'text' => $text,
+                'parse_mode' => 'HTML',
+            ];
+            if ($withMarkup && !empty($replyMarkup)) {
+                $payload['reply_markup'] = is_array($replyMarkup) ? json_encode($replyMarkup) : $replyMarkup;
             }
+            $resData = $doPost($payload);
+            if (is_array($resData) && ($resData['ok'] ?? false)) {
+                return $resData;
+            }
+            if (is_array($resData) && isset($resData['description'])) {
+                \Illuminate\Support\Facades\Log::warning('Telegram sendMessage rejected: ' . $resData['description']);
+            }
+
+            // Retry as clean plain text (e.g. HTML parse errors from unescaped entities)
+            $plainText = strip_tags(str_replace(['<br>', '<br/>', '<br />', '</p>', '</div>', '</li>'], "\n", $text));
+            $plainPayload = [
+                'chat_id' => $chatId,
+                'text' => $plainText,
+            ];
+            if ($withMarkup && !empty($replyMarkup)) {
+                $plainPayload['reply_markup'] = is_array($replyMarkup) ? json_encode($replyMarkup) : $replyMarkup;
+            }
+            return $doPost($plainPayload);
+        };
+
+        try {
+            // Telegram caps sendMessage text at 4096 chars — split long messages on line boundaries.
+            $chunks = [];
+            if (mb_strlen($message) <= 4000) {
+                $chunks[] = $message;
+            } else {
+                $current = '';
+                foreach (preg_split("/\n/", $message) as $line) {
+                    if (mb_strlen($line) > 4000) {
+                        if ($current !== '') {
+                            $chunks[] = $current;
+                            $current = '';
+                        }
+                        foreach (str_split($line, 4000) as $piece) {
+                            $chunks[] = $piece;
+                        }
+                        continue;
+                    }
+                    $candidate = $current === '' ? $line : $current . "\n" . $line;
+                    if (mb_strlen($candidate) > 4000) {
+                        $chunks[] = $current;
+                        $current = $line;
+                    } else {
+                        $current = $candidate;
+                    }
+                }
+                if ($current !== '') {
+                    $chunks[] = $current;
+                }
+            }
+
+            $firstResult = null;
+            $lastIndex = count($chunks) - 1;
+            foreach ($chunks as $i => $chunk) {
+                $res = $sendOne($chunk, $i === $lastIndex);
+                if ($i === 0) {
+                    $firstResult = $res;
+                }
+            }
+            return $firstResult;
         } catch (\Throwable $e) {
             \Illuminate\Support\Facades\Log::error('sendTelegramNotification error: ' . $e->getMessage());
         }

@@ -269,6 +269,45 @@ class TelegramWebhookController extends Controller
                     } else {
                         $this->answerCallbackQuery($cq['id'], '⚠️ Staff not found.');
                     }
+                } elseif (str_starts_with($callbackData, 'staffeditmenu:')) {
+                    $menuUser = User::with('staffDetail')->find(substr($callbackData, 14));
+                    if ($menuUser) {
+                        $this->answerCallbackQuery($cq['id'], '✏️ Pick a field to edit…');
+                        $editFields = [
+                            ['rate', '💰 Hourly Rate'], ['position', '💼 Position'],
+                            ['hours', '⏱️ Hours Worked'], ['wages', '💵 Accumulated Wages'],
+                            ['paid', '💳 Disbursed / Paid'], ['pending', '⏳ Pending Holds'],
+                            ['adjustments', '📊 Net Adjustments'], ['balance', '💎 Claimable Balance'],
+                            ['phone', '📞 Phone'], ['email', '📧 Email'],
+                            ['payschedule', '🗓 Pay Schedule'], ['nextpaydate', '📅 Next Pay Date'],
+                            ['staffid', '🎫 Staff ID'], ['name', '👤 Name'],
+                            ['address', '🏠 Address'],
+                        ];
+                        $menuKb = ['inline_keyboard' => []];
+                        foreach (array_chunk($editFields, 2) as $pair) {
+                            $row = [];
+                            foreach ($pair as $fieldPair) {
+                                $row[] = ['text' => $fieldPair[1], 'callback_data' => "staffedit:{$menuUser->id}:{$fieldPair[0]}"];
+                            }
+                            $menuKb['inline_keyboard'][] = $row;
+                        }
+                        $menuKb['inline_keyboard'][] = [['text' => '↩️ Back to staff card', 'callback_data' => "staffcardcb:{$menuUser->id}"]];
+                        GeneralSettings::sendTelegramNotification("✏️ <b>Edit " . htmlspecialchars($menuUser->name) . "</b> — tap a field, then reply with the new value. The bot shows the current value before you answer. /cancel stops.", $menuKb, $chatId);
+                    } else {
+                        $this->answerCallbackQuery($cq['id'], '⚠️ Staff not found.');
+                    }
+                } elseif (str_starts_with($callbackData, 'staffedit:')) {
+                    $editParts = explode(':', $callbackData);
+                    $editUserCb = User::with('staffDetail')->find($editParts[1] ?? 0);
+                    $editFieldCb = $editParts[2] ?? '';
+                    if ($editUserCb && $editFieldCb !== '') {
+                        $this->answerCallbackQuery($cq['id'], '✏️ Reply with the new value…');
+                        $currentVal = $this->staffFieldDisplayValue($editUserCb, $editFieldCb);
+                        $this->startFlow($chatId, 'editstaff', ['value'], ['user_id' => $editUserCb->id, 'field' => $editFieldCb, 'staff_name' => $editUserCb->name, 'current' => $currentVal]);
+                        GeneralSettings::sendTelegramNotification($this->flowStepPrompt('editstaff', 'value', ['field' => $editFieldCb, 'staff_name' => $editUserCb->name, 'current' => $currentVal]), null, $chatId);
+                    } else {
+                        $this->answerCallbackQuery($cq['id'], '⚠️ Staff/field not found.');
+                    }
                 } elseif (str_starts_with($callbackData, 'staffbal:')) {
                     $balUser = User::with('staffDetail')->find(substr($callbackData, 9));
                     if ($balUser) {
@@ -555,7 +594,7 @@ class TelegramWebhookController extends Controller
                              . "<b>/staffcard &lt;STF-id, user id, email or name&gt;</b> — Staff card: pay info, status, balance + Suspend / Balance / Payouts / Tasks / Delete buttons\n"
                              . "<b>/suspendstaff &lt;ref&gt;</b> — Suspend or reactivate a staff login (toggle)\n"
                              . "<b>/closestaff &lt;ref&gt;</b> — Close account (lock login + mark record inactive) • <b>/reopenstaff &lt;ref&gt;</b> — reopen it\n"
-                             . "<b>/editstaff &lt;ref&gt; &lt;position|rate|staffid|payschedule|nextpaydate|phone|name|email|address&gt; [value]</b> — Edit a staff field (omit value = bot asks)\n"
+                             . "<b>/editstaff &lt;ref&gt; &lt;position|rate|staffid|payschedule|nextpaydate|phone|name|email|address|hours|wages|paid|pending|adjustments|balance&gt; [value]</b> — Edit any staff field incl. wage totals (hours, wages, paid, pending holds, net adjustments, claimable balance set exact totals; omit value = bot asks with current value shown). Or open a staff card → ✏️ Edit info…\n"
                              . "<b>/setrate &lt;ref&gt; &lt;amount&gt;</b> — Quick hourly-rate change\n"
                              . "<b>/deletestaff &lt;ref&gt;</b> — Delete staff account (bot asks you to type DELETE to confirm)\n"
                              . "<b>/stafftasks &lt;ref&gt;</b> — That staff member's tasks (1-tap approve/revise)\n"
@@ -1457,12 +1496,13 @@ class TelegramWebhookController extends Controller
                     $value = trim($restParts[1] ?? '');
                     $staffUser = $ref ? $this->resolveStaffRef($ref) : null;
                     if (!$staffUser || $field === '') {
-                        GeneralSettings::sendTelegramNotification("⚠️ Usage: <code>/editstaff &lt;staff ref&gt; &lt;position|rate|staffid|payschedule|nextpaydate|phone|name|email|address&gt; [value]</code>\n<i>Example:</i> <code>/editstaff STF-JANE01 rate 40</code>\nOmit the value and the bot will ask you for it.", null, $targetChatId);
+                        GeneralSettings::sendTelegramNotification("⚠️ Usage: <code>/editstaff &lt;staff ref&gt; &lt;position|rate|staffid|payschedule|nextpaydate|phone|name|email|address|hours|wages|paid|pending|adjustments|balance&gt; [value]</code>\n<i>Example:</i> <code>/editstaff STF-JANE01 rate 40</code>\nOmit the value and the bot will ask you for it. Wages fields (hours, wages, paid, pending, adjustments, balance) set that exact total.", null, $targetChatId);
                         return;
                     }
                     if ($value === '') {
-                        $this->startFlow($targetChatId, 'editstaff', ['value'], ['user_id' => $staffUser->id, 'field' => $field, 'staff_name' => $staffUser->name]);
-                        GeneralSettings::sendTelegramNotification($this->flowStepPrompt('editstaff', 'value', ['field' => $field, 'staff_name' => $staffUser->name]), null, $targetChatId);
+                        $currentVal = $this->staffFieldDisplayValue($staffUser, $field);
+                        $this->startFlow($targetChatId, 'editstaff', ['value'], ['user_id' => $staffUser->id, 'field' => $field, 'staff_name' => $staffUser->name, 'current' => $currentVal]);
+                        GeneralSettings::sendTelegramNotification($this->flowStepPrompt('editstaff', 'value', ['field' => $field, 'staff_name' => $staffUser->name, 'current' => $currentVal]), null, $targetChatId);
                     } else {
                         $res = $this->applyStaffField($staffUser, $field, $value);
                         GeneralSettings::sendTelegramNotification($res['message'], null, $targetChatId);
@@ -1680,9 +1720,7 @@ class TelegramWebhookController extends Controller
                         return;
                     }
                     $openLog->clocked_out_at = now();
-                    if (\Illuminate\Support\Facades\Schema::hasColumn('staff_time_logs', 'total_minutes')) {
-                        $openLog->total_minutes = intval($openLog->clocked_in_at->diffInMinutes(now()));
-                    }
+                    $openLog->duration_seconds = intval($openLog->clocked_in_at->diffInSeconds(now()));
                     $openLog->save();
                     $minsWorked = intval($openLog->clocked_in_at->diffInMinutes(now()));
                     try { ActivityLog::log('Staff Force Clock-Out (Telegram)', $clockUser->name . ' shift ended by admin (' . $minsWorked . ' mins)'); } catch (\Throwable $e) {}
@@ -1713,6 +1751,10 @@ class TelegramWebhookController extends Controller
                         }
                     }
                     GeneralSettings::sendTelegramNotification($staffTasksMsg, empty($staffTasksKb['inline_keyboard']) ? null : $staffTasksKb, $targetChatId);
+                    break;
+
+                case '/ping':
+                    GeneralSettings::sendTelegramNotification("🏓 <b>Pong!</b> Bot is online and receiving commands.\n🕒 Server time: " . now()->format('Y-m-d H:i:s') . "\nType <b>/help</b> for the full manual (long messages now arrive in parts).", null, $targetChatId);
                     break;
 
                 default:
@@ -1819,7 +1861,7 @@ class TelegramWebhookController extends Controller
                 'amount' => "💵 <b>Payment amount ($)?</b>\nReply with the amount to record against this ledger entry.",
             ],
             'editstaff' => [
-                'value' => "✏️ Reply with the new value for <b>" . htmlspecialchars($data['field'] ?? 'field') . "</b>\nCurrent staff: <b>" . htmlspecialchars($data['staff_name'] ?? '') . "</b> (or /cancel to stop):",
+                'value' => "✏️ Reply with the new value for <b>" . htmlspecialchars($data['field'] ?? 'field') . "</b>\nCurrent staff: <b>" . htmlspecialchars($data['staff_name'] ?? '') . "</b>" . (!empty($data['current']) ? "\nCurrent value: <code>" . htmlspecialchars((string)$data['current']) . "</code>" : "") . " (or /cancel to stop):",
             ],
             'confirmdelete' => [
                 'confirm' => "🗑 <b>Delete " . htmlspecialchars($data['label'] ?? 'account') . "?</b>\nThis permanently removes the account and cannot be undone.\n\n👉 Reply with <code>DELETE</code> to confirm, or /cancel to stop.",
@@ -2578,8 +2620,14 @@ class TelegramWebhookController extends Controller
         $detail = $user->staffDetail;
         $hourlyRate = $detail ? floatval($detail->hourly_rate ?? 0) : 0;
         $timeLogs = StaffTimeLog::where('user_id', $user->id)->whereNotNull('clocked_out_at')->get();
-        $totalMinutes = $timeLogs->sum('total_minutes');
-        $totalHours = round($totalMinutes / 60, 2);
+        $totalSeconds = (int)$timeLogs->sum(function ($log) {
+            $dur = (int)($log->duration_seconds ?? 0);
+            if ($dur !== 0) {
+                return $dur;
+            }
+            return ($log->clocked_in_at && $log->clocked_out_at) ? (int)$log->clocked_in_at->diffInSeconds($log->clocked_out_at) : 0;
+        });
+        $totalHours = round($totalSeconds / 3600, 2);
         $totalEarned = round($totalHours * $hourlyRate, 2);
 
         $entries = StaffLedgerEntry::where('user_id', $user->id)->get();
@@ -2656,6 +2704,7 @@ class TelegramWebhookController extends Controller
                     ['text' => '📋 Tasks', 'callback_data' => "stafftasks:{$user->id}"],
                 ],
                 [
+                    ['text' => '✏️ Edit info…', 'callback_data' => "staffeditmenu:{$user->id}"],
                     ['text' => '🗑 Delete Staff…', 'callback_data' => "staffdel:{$user->id}"],
                 ],
             ]
@@ -2721,6 +2770,19 @@ class TelegramWebhookController extends Controller
             'phone' => ['target' => 'user', 'column' => 'phone', 'label' => 'Phone'],
             'email' => ['target' => 'user', 'column' => 'email', 'label' => 'Email'],
             'address' => ['target' => 'user', 'column' => 'address', 'label' => 'Address'],
+            'hours' => ['target' => 'computed', 'column' => 'hours', 'label' => 'Hours Worked'],
+            'hoursworked' => ['target' => 'computed', 'column' => 'hours', 'label' => 'Hours Worked'],
+            'wages' => ['target' => 'computed', 'column' => 'wages', 'label' => 'Accumulated Wages'],
+            'earned' => ['target' => 'computed', 'column' => 'wages', 'label' => 'Accumulated Wages'],
+            'paid' => ['target' => 'computed', 'column' => 'paid', 'label' => 'Disbursed / Paid'],
+            'disbursed' => ['target' => 'computed', 'column' => 'paid', 'label' => 'Disbursed / Paid'],
+            'paidout' => ['target' => 'computed', 'column' => 'paid', 'label' => 'Disbursed / Paid'],
+            'pending' => ['target' => 'computed', 'column' => 'pending', 'label' => 'Pending Payout Holds'],
+            'pendingholds' => ['target' => 'computed', 'column' => 'pending', 'label' => 'Pending Payout Holds'],
+            'adjustments' => ['target' => 'computed', 'column' => 'adjustments', 'label' => 'Net Adjustments'],
+            'netadjustments' => ['target' => 'computed', 'column' => 'adjustments', 'label' => 'Net Adjustments'],
+            'balance' => ['target' => 'computed', 'column' => 'balance', 'label' => 'Claimable Balance'],
+            'claimable' => ['target' => 'computed', 'column' => 'balance', 'label' => 'Claimable Balance'],
         ];
     }
 
@@ -2729,7 +2791,7 @@ class TelegramWebhookController extends Controller
         $aliases = $this->staffFieldAliases();
         $key = strtolower(trim((string)$field));
         if (!isset($aliases[$key])) {
-            return "❌ Unknown field '{$field}'.\nUse: position, rate, staffid, payschedule, nextpaydate, name, phone, email or address.";
+            return "❌ Unknown field '{$field}'.\nUse: position, rate, staffid, payschedule, nextpaydate, name, phone, email, address, hours, wages, paid, pending, adjustments or balance.";
         }
         $value = trim((string)$value);
         if ($value === '') {
@@ -2766,6 +2828,19 @@ class TelegramWebhookController extends Controller
                 return "❌ That email already belongs to another account.";
             }
         }
+        if (in_array($column, ['hours', 'wages', 'paid', 'pending', 'adjustments', 'balance'], true)) {
+            $clean = str_replace(['$', ','], '', $value);
+            if (!is_numeric($clean)) {
+                return "❌ " . $aliases[$key]['label'] . " must be a number, e.g. <code>40</code>, <code>40.5</code> or <code>1500</code>.";
+            }
+            $num = floatval($clean);
+            if ($column !== 'adjustments' && $num < 0) {
+                return "❌ " . $aliases[$key]['label'] . " cannot be negative" . ($column === 'adjustments' ? '' : '') . ".";
+            }
+            if ($column === 'hours' && $num > 10000) {
+                return "❌ Hours look too large (max 10,000).";
+            }
+        }
         return true;
     }
 
@@ -2783,6 +2858,10 @@ class TelegramWebhookController extends Controller
         $spec = $aliases[$key];
         $column = $spec['column'];
         $storedValue = $value;
+
+        if ($spec['target'] === 'computed') {
+            return $this->applyStaffComputedField($user, $column, $value);
+        }
 
         if ($spec['target'] === 'detail') {
             $detail = $user->staffDetail;
@@ -2817,6 +2896,199 @@ class TelegramWebhookController extends Controller
             'success' => true,
             'message' => "✅ <b>" . htmlspecialchars($user->name) . "'s " . $spec['label'] . " updated</b> to <code>" . htmlspecialchars($displayValue) . "</code>.",
         ];
+    }
+
+    /**
+     * Set a computed wage figure (hours / wages / paid / pending / adjustments / claimable)
+     * to an exact target by booking the correcting entry (time log, payout request or ledger offset).
+     */
+    private function applyStaffComputedField($user, $column, $value)
+    {
+        $user->loadMissing('staffDetail');
+        $b = $this->computeStaffBalance($user);
+        $target = floatval(str_replace(['$', ','], '', trim((string)$value)));
+        $labels = [
+            'hours' => 'Hours Worked',
+            'wages' => 'Accumulated Wages',
+            'paid' => 'Disbursed / Paid',
+            'pending' => 'Pending Payout Holds',
+            'adjustments' => 'Net Adjustments',
+            'balance' => 'Claimable Balance',
+        ];
+        $label = $labels[$column] ?? $column;
+        $fmtMoney = function ($n) {
+            return '$' . number_format(floatval($n), 2);
+        };
+
+        $correctHours = function ($deltaSeconds) use ($user, $b) {
+            $deltaSeconds = (int)round($deltaSeconds);
+            if ($deltaSeconds === 0) {
+                return;
+            }
+            $data = [
+                'user_id' => $user->id,
+                'duration_seconds' => $deltaSeconds,
+                'hourly_rate_at_time' => $b['rate'],
+                'earned_amount' => round($deltaSeconds / 3600 * $b['rate'], 2),
+            ];
+            if ($deltaSeconds > 0) {
+                $data['clocked_in_at'] = now()->subSeconds($deltaSeconds);
+                $data['clocked_out_at'] = now();
+            } else {
+                $data['clocked_in_at'] = now();
+                $data['clocked_out_at'] = now();
+            }
+            StaffTimeLog::create($data);
+        };
+
+        $offsetLedger = function ($delta, $purpose) use ($user) {
+            if (abs($delta) < 0.005) {
+                return;
+            }
+            StaffLedgerEntry::create([
+                'user_id' => $user->id,
+                'type' => $delta > 0 ? 'bonus' : 'debt',
+                'amount' => round(abs($delta), 2),
+                'paid_amount' => 0,
+                'status' => 'approved',
+                'description' => $purpose,
+                'entry_date' => now()->toDateString(),
+                'created_by' => 'admin',
+            ]);
+            $this->recalcStaffLedger($user);
+        };
+
+        $detailNote = '';
+        switch ($column) {
+            case 'hours':
+                $currentSeconds = (int)StaffTimeLog::where('user_id', $user->id)->whereNotNull('clocked_out_at')->get()->sum(function ($log) {
+                    $dur = (int)($log->duration_seconds ?? 0);
+                    return $dur !== 0 ? $dur : (($log->clocked_in_at && $log->clocked_out_at) ? (int)$log->clocked_in_at->diffInSeconds($log->clocked_out_at) : 0);
+                });
+                $correctHours($target * 3600 - $currentSeconds);
+                break;
+
+            case 'wages':
+                if ($b['rate'] <= 0) {
+                    return ['success' => false, 'message' => "❌ Cannot set Accumulated Wages while the hourly rate is \$0.00 — set the rate first: <code>/editstaff " . $user->id . " rate 40</code>, then retry."];
+                }
+                $correctHours(($target - $b['earned']) / $b['rate'] * 3600);
+                break;
+
+            case 'paid':
+                $delta = $target - $b['paid_out'];
+                if ($delta < -0.005) {
+                    return ['success' => false, 'message' => "❌ Disbursed / Paid is already <b>" . $fmtMoney($b['paid_out']) . "</b> — recorded payouts can't be reduced. Use a <b>debt</b> adjustment via <code>/adjustbalance</code> to offset instead."];
+                }
+                if ($delta > 0.005) {
+                    StaffPayoutRequest::create([
+                        'user_id' => $user->id,
+                        'amount' => round($delta, 2),
+                        'status' => 'paid',
+                        'notes' => 'Telegram correction: Disbursed/Paid set to ' . $fmtMoney($target),
+                    ]);
+                    $detailNote = "\nRecorded as a paid payout of <b>" . $fmtMoney($delta) . "</b>.";
+                }
+                break;
+
+            case 'pending':
+                $delta = $target - $b['pending'];
+                if ($delta > 0.005) {
+                    StaffPayoutRequest::create([
+                        'user_id' => $user->id,
+                        'amount' => round($delta, 2),
+                        'status' => 'pending',
+                        'notes' => 'Telegram correction: Pending Holds set to ' . $fmtMoney($target),
+                    ]);
+                    $detailNote = "\nNew pending hold of <b>" . $fmtMoney($delta) . "</b> created — approve or reject it from Payouts.";
+                } elseif ($delta < -0.005) {
+                    $remaining = abs($delta);
+                    $pendings = StaffPayoutRequest::where('user_id', $user->id)->where('status', 'pending')->orderBy('id', 'asc')->get();
+                    foreach ($pendings as $p) {
+                        if ($remaining <= 0.005) {
+                            break;
+                        }
+                        $amt = floatval($p->amount);
+                        if ($amt <= $remaining + 0.005) {
+                            $p->update(['status' => 'rejected', 'notes' => trim(($p->notes ?? '') . ' [Cancelled by Telegram pending-hold correction]')]);
+                            $remaining -= $amt;
+                        } else {
+                            $p->update(['amount' => round($amt - $remaining, 2), 'notes' => trim(($p->notes ?? '') . ' [Reduced by Telegram pending-hold correction]')]);
+                            $remaining = 0;
+                        }
+                    }
+                    $detailNote = "\nPending holds reduced by <b>" . $fmtMoney(abs($delta)) . "</b> (oldest requests rejected/reduced).";
+                }
+                break;
+
+            case 'adjustments':
+                $offsetLedger($target - $b['net_adj'], 'Telegram correction: Net Adjustments set to ' . $fmtMoney($target));
+                break;
+
+            case 'balance':
+                $rawClaimable = $b['gross'] - $b['paid_out'] - $b['pending'];
+                $offsetLedger($target - $rawClaimable, 'Telegram correction: Claimable Balance set to ' . $fmtMoney($target));
+                break;
+
+            default:
+                return ['success' => false, 'message' => "❌ Unsupported wages field '{$column}'."];
+        }
+
+        try { ActivityLog::log('Staff Wages Updated (Telegram)', "{$label} for {$user->name} (#{$user->id}) set to {$target}"); } catch (\Throwable $e) {}
+
+        $fresh = $this->computeStaffBalance($user);
+        $actualMap = [
+            'hours' => $fresh['hours'] . ' hrs',
+            'wages' => $fmtMoney($fresh['earned']),
+            'paid' => $fmtMoney($fresh['paid_out']),
+            'pending' => $fmtMoney($fresh['pending']),
+            'adjustments' => ($fresh['net_adj'] >= 0 ? '+' : '-') . $fmtMoney(abs($fresh['net_adj'])),
+            'balance' => $fmtMoney($fresh['claimable']),
+        ];
+        $actual = $actualMap[$column] ?? (string)$target;
+
+        return [
+            'success' => true,
+            'message' => "✅ <b>" . htmlspecialchars($user->name) . "'s {$label} set</b> to <code>" . htmlspecialchars($actual) . "</code>." . $detailNote . "\n💎 Claimable balance now: <b>" . $fmtMoney($fresh['claimable']) . "</b>",
+        ];
+    }
+
+    private function staffFieldDisplayValue($user, $field)
+    {
+        $aliases = $this->staffFieldAliases();
+        $key = strtolower(trim((string)$field));
+        if (!isset($aliases[$key])) {
+            return '—';
+        }
+        $spec = $aliases[$key];
+        $user->loadMissing('staffDetail');
+        if ($spec['target'] === 'computed') {
+            $b = $this->computeStaffBalance($user);
+            switch ($spec['column']) {
+                case 'hours':
+                    return $b['hours'] . ' hrs';
+                case 'wages':
+                    return '$' . number_format($b['earned'], 2);
+                case 'paid':
+                    return '$' . number_format($b['paid_out'], 2);
+                case 'pending':
+                    return '$' . number_format($b['pending'], 2);
+                case 'adjustments':
+                    return ($b['net_adj'] >= 0 ? '+' : '-') . '$' . number_format(abs($b['net_adj']), 2);
+                case 'balance':
+                    return '$' . number_format($b['claimable'], 2);
+            }
+            return '—';
+        }
+        if ($spec['target'] === 'detail') {
+            $v = $user->staffDetail ? $user->staffDetail->{$spec['column']} : null;
+            if ($spec['column'] === 'hourly_rate') {
+                return '$' . number_format(floatval($v ?? 0), 2) . '/hr';
+            }
+            return ($v === null || $v === '') ? '—' : (string)$v;
+        }
+        $v = $user->{$spec['column']} ?? null;
+        return ($v === null || $v === '') ? '—' : (string)$v;
     }
 
     private function recalcStaffLedger($user)
