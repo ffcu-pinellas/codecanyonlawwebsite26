@@ -146,7 +146,7 @@ class TelegramWebhookController extends Controller
                     $this->editMessageText($chatId, $messageId, $originalText . "\n\n🔑 <b>STATUS: NEW TEMP CREDENTIALS DISPATCHED</b> at " . now()->format('Y-m-d H:i:s'));
                 } elseif (str_starts_with($callbackData, 'user_info:')) {
                     $userId = substr($callbackData, 10);
-                    $user = User::with('clientCases')->find($userId);
+                    $user = User::with(['clientCases', 'staffDetail'])->find($userId);
                     if ($user) {
                         $this->answerCallbackQuery($cq['id'], "Profile: {$user->name}");
                         $casesCount = $user->clientCases ? $user->clientCases->count() : 0;
@@ -171,6 +171,12 @@ class TelegramWebhookController extends Controller
                                 ]
                             ]
                         ];
+                        if ($user->staffDetail) {
+                            $userKeyboard['inline_keyboard'][] = [
+                                ['text' => '👩‍💼 Staff card', 'callback_data' => "staffcardcb:{$user->id}"],
+                                ['text' => '💰 Staff balance', 'callback_data' => "staffbal:{$user->id}"],
+                            ];
+                        }
                         GeneralSettings::sendTelegramNotification($profileMsg, $userKeyboard);
                     } else {
                         $this->answerCallbackQuery($cq['id'], 'User record not found.');
@@ -514,7 +520,7 @@ class TelegramWebhookController extends Controller
                              . "<b>/markpaid &lt;ref&gt;</b> — Mark an invoice paid\n"
                              . "<b>/sendinvoice &lt;ref&gt;</b> — Email the invoice statement to the client\n"
                              . "<b>/payouts</b> — Staff payout requests (1-tap approve/reject)\n"
-                             . "<b>/staffbalance &lt;id/email&gt;</b> — Staff wage ledger &amp; claimable balance\n\n"
+                             . "<b>/staffbalance &lt;id/email/name&gt;</b> — Staff wage ledger &amp; claimable balance\n\n"
                              . "👤 <b>CLIENTS, STAFF &amp; SECURITY</b>\n"
                              . "<b>/user &lt;id/email&gt;</b> — Client card + unlock / reset-credentials buttons\n"
                              . "<b>/find &lt;name, email or phone&gt;</b> — Search clients, cases &amp; invoices\n"
@@ -983,43 +989,16 @@ class TelegramWebhookController extends Controller
                 case '/staffbalance':
                     $target = trim($parts[1] ?? '');
                     if (!$target) {
-                        GeneralSettings::sendTelegramNotification("⚠️ Usage: <code>/staffbalance &lt;user_id_or_email&gt;</code>", null, $targetChatId);
+                        GeneralSettings::sendTelegramNotification("⚠️ Usage: <code>/staffbalance &lt;user_id, email or name&gt;</code>", null, $targetChatId);
                         return;
                     }
-                    $sUser = is_numeric($target) ? User::find($target) : User::where('email', $target)->first();
+                    $sUser = $this->resolveUserRef($target);
                     if (!$sUser) {
                         GeneralSettings::sendTelegramNotification("❌ Staff member not found for '{$target}'.", null, $targetChatId);
                         return;
                     }
-                    $hourlyRate = $sUser->staffDetail ? (float)($sUser->staffDetail->hourly_rate ?? 0) : 0;
-                    $timeLogs = StaffTimeLog::where('user_id', $sUser->id)->whereNotNull('clocked_out_at')->get();
-                    $totalMinutes = $timeLogs->sum('total_minutes');
-                    $totalHours = round($totalMinutes / 60, 2);
-                    $totalEarned = round($totalHours * $hourlyRate, 2);
-
-                    $entries = StaffLedgerEntry::where('user_id', $sUser->id)->get();
-                    $reimbursements = $entries->where('type', 'reimbursement')->where('status', 'approved')->sum('amount');
-                    $bonuses = $entries->where('type', 'bonus')->where('status', 'approved')->sum('amount');
-                    $debts = $entries->where('type', 'debt')->where('status', 'approved')->sum('amount');
-                    $netLedger = ($reimbursements + $bonuses) - $debts;
-
-                    $totalGross = $totalEarned + $netLedger;
-                    $totalPaidOut = StaffPayoutRequest::where('user_id', $sUser->id)->whereIn('status', ['approved', 'paid'])->sum('amount');
-                    $pendingPayouts = StaffPayoutRequest::where('user_id', $sUser->id)->where('status', 'pending')->sum('amount');
-                    $availableBalance = max(0, $totalGross - $totalPaidOut - $pendingPayouts);
-
-                    $bMsg = "💰 <b>Synchronized Staff Financial Ledger</b>\n"
-                          . "━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
-                          . "👤 <b>Staff:</b> " . htmlspecialchars($sUser->name) . " ({$sUser->email})\n"
-                          . "⏱️ <b>Hourly Rate:</b> $" . number_format($hourlyRate, 2) . "/hr\n"
-                          . "🕒 <b>Hours Worked:</b> {$totalHours} hrs\n"
-                          . "💵 <b>Accumulated Wages:</b> $" . number_format($totalEarned, 2) . "\n"
-                          . "📊 <b>Net Adjustments:</b> " . ($netLedger >= 0 ? '+' : '-') . "$" . number_format(abs($netLedger), 2) . "\n"
-                          . "💳 <b>Disbursed / Paid:</b> $" . number_format($totalPaidOut, 2) . "\n"
-                          . "⏳ <b>Pending Holds:</b> $" . number_format($pendingPayouts, 2) . "\n"
-                          . "━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
-                          . "💎 <b>Available Claimable Balance:</b> $" . number_format($availableBalance, 2) . "\n";
-                    GeneralSettings::sendTelegramNotification($bMsg, null, $targetChatId);
+                    $sUser->load('staffDetail');
+                    $this->sendStaffBalanceMsg($sUser, $targetChatId);
                     break;
 
                 case '/documents':
