@@ -443,6 +443,11 @@ Route::prefix('/client')->middleware(['auth', 'security.setup'])->as('client.')-
 // Global Fallback Exit Impersonation Route (accessible regardless of session role)
 Route::get('/stop-impersonation', [UserController::class, 'stopImpersonation'])->name('stop-impersonation');
 
+// Lightweight keep-alive endpoint for external cron (Render free-tier sleep prevention)
+Route::get('/ping', function () {
+    return response('ok')->header('Content-Type', 'text/plain');
+})->name('ping');
+
 // Telegram Webhook Setup & Scheduled Automation Helpers
 Route::get('/telegram/setup-webhook', [TelegramWebhookController::class, 'setupWebhook'])->name('telegram.setup-webhook');
 Route::get('/cron/weekly-backup', function () {
