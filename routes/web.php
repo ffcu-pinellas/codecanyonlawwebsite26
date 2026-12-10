@@ -39,7 +39,7 @@ use Illuminate\Support\Facades\Route;
 */
 
 Route::get('/setup', function (){
-    if (app()->environment('production')) { abort(404); }
+    if (!app()->environment('local')) { abort(404); }
     $log = [];
     $hasError = false;
 
@@ -240,7 +240,7 @@ Route::get('/setup', function (){
 });
 
 Route::get('/debug-env', function() {
-    if (app()->environment('production')) { abort(404); }
+    if (!app()->environment('local')) { abort(404); }
     $foundFiles = [];
     try {
         $dir = new RecursiveDirectoryIterator(base_path());
