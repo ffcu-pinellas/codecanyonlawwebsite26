@@ -48,10 +48,17 @@ class TelegramWebhookController extends Controller
         $infoApi = "https://api.telegram.org/bot{$botToken}/getWebhookInfo";
         $infoRes = @file_get_contents($infoApi);
 
+        $chatId = config('services.telegram.chat_id') ?: env('TELEGRAM_CHAT_ID');
+
         return response()->json([
             'setup_status' => json_decode($res, true),
             'webhook_info' => json_decode($infoRes, true),
             'bound_url' => $webhookUrl,
+            'config' => [
+                'token_configured' => !empty($botToken),
+                'chat_id_configured' => !empty($chatId),
+                'chat_id' => $chatId ?: null,
+            ],
         ]);
     }
 
