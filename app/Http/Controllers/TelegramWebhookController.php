@@ -21,6 +21,7 @@ use App\Models\Appointment;
 use App\Models\PageSectionSettings;
 use App\Models\ClientKycDocument;
 use App\Models\StaffTask;
+use App\Models\StaffLedgerEntry;
 use App\Models\ActivityLog;
 
 class TelegramWebhookController extends Controller
@@ -238,6 +239,89 @@ class TelegramWebhookController extends Controller
                     } catch (\Throwable $e) {
                         GeneralSettings::sendTelegramNotification("⚠️ Documents error: " . $e->getMessage(), null, $chatId);
                     }
+                } elseif (str_starts_with($callbackData, 'staffcardcb:')) {
+                    $this->answerCallbackQuery($cq['id'], '👩‍💼 Loading staff card…');
+                    $staffUser = User::with('staffDetail')->find(substr($callbackData, 12));
+                    if ($staffUser) {
+                        $this->sendStaffCard($staffUser, $chatId);
+                    } else {
+                        $this->answerCallbackQuery($cq['id'], '⚠️ Staff not found.');
+                    }
+                } elseif (str_starts_with($callbackData, 'stafflock:')) {
+                    $lockUser = User::find(substr($callbackData, 10));
+                    if ($lockUser) {
+                        $lockMsg = $this->toggleStaffLock($lockUser, 'toggle');
+                        $this->answerCallbackQuery($cq['id'], strip_tags($lockMsg));
+                        $this->editMessageText($chatId, $messageId, $originalText . "\n\n" . nl2br(htmlspecialchars($lockMsg)) . " at " . now()->format('H:i:s'));
+                    } else {
+                        $this->answerCallbackQuery($cq['id'], '⚠️ Staff not found.');
+                    }
+                } elseif (str_starts_with($callbackData, 'staffbal:')) {
+                    $balUser = User::with('staffDetail')->find(substr($callbackData, 9));
+                    if ($balUser) {
+                        $this->answerCallbackQuery($cq['id'], '💰 Loading balance…');
+                        $this->sendStaffBalanceMsg($balUser, $chatId);
+                    } else {
+                        $this->answerCallbackQuery($cq['id'], '⚠️ Staff not found.');
+                    }
+                } elseif (str_starts_with($callbackData, 'staffpays:')) {
+                    $paysUser = User::find(substr($callbackData, 10));
+                    $this->answerCallbackQuery($cq['id'], '💳 Loading payouts…');
+                    if (!$paysUser) {
+                        GeneralSettings::sendTelegramNotification("⚠️ Staff not found.", null, $chatId);
+                    } else {
+                        $payoutsList = StaffPayoutRequest::where('user_id', $paysUser->id)->orderBy('id', 'desc')->take(6)->get();
+                        if ($payoutsList->isEmpty()) {
+                            GeneralSettings::sendTelegramNotification("💳 <b>No payouts found for " . htmlspecialchars($paysUser->name) . ".</b>\nUse <code>/paystaff</code> to pay them now.", null, $chatId);
+                        } else {
+                            foreach ($payoutsList as $sp) {
+                                $spMsg = "💳 <b>Payout #{$sp->id}</b> — " . htmlspecialchars($paysUser->name) . "\n💰 <b>Amount:</b> $" . number_format($sp->amount, 2) . "\n📌 <b>Status:</b> " . ucfirst($sp->status ?? 'pending') . (!empty($sp->notes) ? "\n📝 " . htmlspecialchars(mb_substr($sp->notes, 0, 80)) : '');
+                                $spKb = null;
+                                if (($sp->status ?? '') === 'pending') {
+                                    $spKb = ['inline_keyboard' => [[
+                                        ['text' => '✅ Pay Now', 'callback_data' => "appr_pay:{$sp->id}"],
+                                        ['text' => '❌ Reject', 'callback_data' => "rejc_pay:{$sp->id}"],
+                                    ]]];
+                                }
+                                GeneralSettings::sendTelegramNotification($spMsg, $spKb, $chatId);
+                            }
+                        }
+                    }
+                } elseif (str_starts_with($callbackData, 'stafftasks:')) {
+                    $tasksUser = User::find(substr($callbackData, 11));
+                    $this->answerCallbackQuery($cq['id'], '📋 Loading tasks…');
+                    if (!$tasksUser) {
+                        GeneralSettings::sendTelegramNotification("⚠️ Staff not found.", null, $chatId);
+                    } else {
+                        $tasksList = StaffTask::where('staff_user_id', $tasksUser->id)->orderBy('id', 'desc')->take(6)->get();
+                        if ($tasksList->isEmpty()) {
+                            GeneralSettings::sendTelegramNotification("📋 <b>No tasks for " . htmlspecialchars($tasksUser->name) . " yet.</b>\nUse <code>/addtask</code> to assign one.", null, $chatId);
+                        } else {
+                            $tasksMsg = "📋 <b>Tasks — " . htmlspecialchars($tasksUser->name) . "</b>\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n";
+                            $tasksKb = ['inline_keyboard' => []];
+                            foreach ($tasksList as $st) {
+                                $tasksMsg .= "• <b>#{$st->id}</b> " . htmlspecialchars(mb_substr($st->title ?: 'Task', 0, 60)) . " [" . strtoupper($st->status ?? '') . "]\n";
+                                if (in_array($st->status ?? '', ['review', 'pending'], true)) {
+                                    $tasksKb['inline_keyboard'][] = [
+                                        ['text' => "✅ Approve task #{$st->id}", 'callback_data' => "appr_tsk:{$st->id}"],
+                                        ['text' => "⚠️ Revise #{$st->id}", 'callback_data' => "rejc_tsk:{$st->id}"],
+                                    ];
+                                }
+                            }
+                            GeneralSettings::sendTelegramNotification($tasksMsg, empty($tasksKb['inline_keyboard']) ? null : $tasksKb, $chatId);
+                        }
+                    }
+                } elseif (str_starts_with($callbackData, 'staffdel:')) {
+                    $delUser = User::find(substr($callbackData, 9));
+                    if (!$delUser) {
+                        $this->answerCallbackQuery($cq['id'], '⚠️ Staff not found.');
+                    } elseif (!$delUser->hasRole('staff')) {
+                        $this->answerCallbackQuery($cq['id'], '⚠️ This user is not a staff member.');
+                    } else {
+                        $this->answerCallbackQuery($cq['id'], '🗑 Delete confirmation below:');
+                        $this->startFlow($chatId, 'confirmdelete', ['confirm'], ['user_id' => $delUser->id, 'kind' => 'staff', 'label' => $delUser->name]);
+                        GeneralSettings::sendTelegramNotification("🗑 <b>Delete staff account: " . htmlspecialchars($delUser->name) . "?</b>\nThis permanently removes the account, staff detail record and login access. It cannot be undone.\n\n👉 Reply with <code>DELETE</code> to confirm, or /cancel to stop.", null, $chatId);
+                    }
                 } elseif (str_starts_with($callbackData, 'prompt_reply:')) {
                     $parts = explode(':', $callbackData);
                     $replyType = $parts[1] ?? 'client';
@@ -453,6 +537,25 @@ class TelegramWebhookController extends Controller
                              . "<b>/setaddress &lt;text&gt;</b> • <b>/setphone &lt;text&gt;</b> • <b>/setemail &lt;text&gt;</b> • <b>/sethours &lt;text&gt;</b>\n"
                              . "   <i>Hours tip:</i> use | between two lines, e.g. <code>Monday–Friday: 9–6 | Saturday: By Appointment</code>\n"
                              . "<i>↳ Changes apply instantly to the website contact page, header &amp; footer.</i>\n\n"
+                             . "👩‍💼 <b>STAFF MANAGEMENT</b>\n"
+                             . "<b>/addstaff</b> — Guided wizard: name → email → phone → preferred Staff ID → position → hourly rate → pay schedule → password (<code>auto</code> emails secure temp credentials)\n"
+                             . "<b>/staffcard &lt;STF-id, user id, email or name&gt;</b> — Staff card: pay info, status, balance + Suspend / Balance / Payouts / Tasks / Delete buttons\n"
+                             . "<b>/suspendstaff &lt;ref&gt;</b> — Suspend or reactivate a staff login (toggle)\n"
+                             . "<b>/closestaff &lt;ref&gt;</b> — Close account (lock login + mark record inactive) • <b>/reopenstaff &lt;ref&gt;</b> — reopen it\n"
+                             . "<b>/editstaff &lt;ref&gt; &lt;position|rate|staffid|payschedule|nextpaydate|phone|name|email|address&gt; [value]</b> — Edit a staff field (omit value = bot asks)\n"
+                             . "<b>/setrate &lt;ref&gt; &lt;amount&gt;</b> — Quick hourly-rate change\n"
+                             . "<b>/deletestaff &lt;ref&gt;</b> — Delete staff account (bot asks you to type DELETE to confirm)\n"
+                             . "<b>/stafftasks &lt;ref&gt;</b> — That staff member's tasks (1-tap approve/revise)\n"
+                             . "<b>/forceclockout &lt;ref&gt;</b> — End their open shift right now\n"
+                             . "<b>/staffledger &lt;ref&gt;</b> — Ledger entries + outstanding bonus/reimbursement/debt\n\n"
+                             . "💵 <b>PAYOUTS &amp; LEDGER</b>\n"
+                             . "<b>/payoutcard &lt;id&gt;</b> — Payout detail with Pay Now / Reject buttons\n"
+                             . "<b>/paystaff &lt;ref&gt; &lt;amount&gt; [notes]</b> — Pay a staff member right now (creates + pays in one step; or type /paystaff alone for the guided wizard)\n"
+                             . "<b>/adjustbalance &lt;ref&gt; &lt;bonus|debt|reimbursement&gt; &lt;amount&gt; &lt;description&gt;</b> — Add a ledger adjustment (or guided wizard; asks how much is already paid)\n"
+                             . "<b>/payledger &lt;entry_id&gt; [amount]</b> — Record a payment against a ledger entry (omit amount = bot asks)\n\n"
+                             . "👥 <b>ACCOUNTS</b>\n"
+                             . "<b>/addclient</b> — Guided wizard: create a client account (auto password emails temp credentials)\n"
+                             . "<b>/deleteuser &lt;id/email&gt;</b> — Delete a non-admin account (type DELETE to confirm; admins are protected)\n\n"
                              . "🛡️ <b>SYSTEM</b>\n"
                              . "<b>/backup</b> — Encrypted database backup (.sql.gz) sent to this chat\n"
                              . "<b>/cancel</b> — Stop any guided wizard\n"
@@ -571,6 +674,9 @@ class TelegramWebhookController extends Controller
                             ]
                         ]
                     ];
+                    if ($user->staffDetail) {
+                        $keyboard['inline_keyboard'][] = [['text' => '👩‍💼 Staff card', 'callback_data' => "staffcardcb:{$user->id}"]];
+                    }
                     GeneralSettings::sendTelegramNotification($userMsg, $keyboard, $targetChatId);
                     break;
 
@@ -1296,6 +1402,333 @@ class TelegramWebhookController extends Controller
                     }
                     break;
 
+                case '/addstaff':
+                    $prefillName = trim($parts[1] ?? '');
+                    if ($prefillName) {
+                        $this->startFlow($targetChatId, 'addstaff', ['email', 'phone', 'staffid', 'position', 'rate', 'payschedule', 'password'], ['name' => $prefillName]);
+                        GeneralSettings::sendTelegramNotification("👩‍💼 <b>New Staff Account at " . htmlspecialchars($prefillName) . "</b>\n" . $this->flowStepPrompt('addstaff', 'email', []), null, $targetChatId);
+                    } else {
+                        $this->startFlow($targetChatId, 'addstaff', ['name', 'email', 'phone', 'staffid', 'position', 'rate', 'payschedule', 'password'], []);
+                        GeneralSettings::sendTelegramNotification($this->flowStepPrompt('addstaff', 'name', []), null, $targetChatId);
+                    }
+                    break;
+
+                case '/addclient':
+                    $this->startFlow($targetChatId, 'addclient', ['name', 'email', 'phone', 'address', 'password'], []);
+                    GeneralSettings::sendTelegramNotification($this->flowStepPrompt('addclient', 'name', []), null, $targetChatId);
+                    break;
+
+                case '/staffcard':
+                    $ref = trim($parts[1] ?? '');
+                    if (!$ref) {
+                        GeneralSettings::sendTelegramNotification("⚠️ Usage: <code>/staffcard &lt;staff_id, user id, email or name&gt;</code>\n<i>Example:</i> <code>/staffcard STF-JANE01</code>", null, $targetChatId);
+                        return;
+                    }
+                    $staffUser = $this->resolveStaffRef($ref);
+                    if (!$staffUser) {
+                        GeneralSettings::sendTelegramNotification("❌ Staff member not found for '{$ref}'. Only staff accounts have staff cards — try /user for clients.", null, $targetChatId);
+                        return;
+                    }
+                    $this->sendStaffCard($staffUser, $targetChatId);
+                    break;
+
+                case '/suspendstaff':
+                    $ref = trim($parts[1] ?? '');
+                    $staffUser = $ref ? $this->resolveStaffRef($ref) : null;
+                    if (!$staffUser) {
+                        GeneralSettings::sendTelegramNotification("⚠️ Usage: <code>/suspendstaff &lt;staff_id, id or email&gt;</code> — toggles suspend / activate.", null, $targetChatId);
+                        return;
+                    }
+                    GeneralSettings::sendTelegramNotification($this->toggleStaffLock($staffUser, 'toggle'), null, $targetChatId);
+                    break;
+
+                case '/unsuspendstaff':
+                case '/reopenstaff':
+                    $ref = trim($parts[1] ?? '');
+                    $staffUser = $ref ? $this->resolveStaffRef($ref) : null;
+                    if (!$staffUser) {
+                        GeneralSettings::sendTelegramNotification("⚠️ Usage: <code>/reopenstaff &lt;staff_id, id or email&gt;</code>", null, $targetChatId);
+                        return;
+                    }
+                    GeneralSettings::sendTelegramNotification($this->toggleStaffLock($staffUser, 'unlock'), null, $targetChatId);
+                    break;
+
+                case '/closestaff':
+                    $ref = trim($parts[1] ?? '');
+                    $staffUser = $ref ? $this->resolveStaffRef($ref) : null;
+                    if (!$staffUser) {
+                        GeneralSettings::sendTelegramNotification("⚠️ Usage: <code>/closestaff &lt;staff_id, id or email&gt;</code> — locks the account and marks the staff record inactive.", null, $targetChatId);
+                        return;
+                    }
+                    GeneralSettings::sendTelegramNotification($this->toggleStaffLock($staffUser, 'close'), null, $targetChatId);
+                    break;
+
+                case '/editstaff':
+                    $ref = trim($parts[1] ?? '');
+                    $restText = trim($parts[2] ?? '');
+                    $restParts = $restText !== '' ? explode(' ', $restText, 2) : [];
+                    $field = strtolower(trim($restParts[0] ?? ''));
+                    $value = trim($restParts[1] ?? '');
+                    $staffUser = $ref ? $this->resolveStaffRef($ref) : null;
+                    if (!$staffUser || $field === '') {
+                        GeneralSettings::sendTelegramNotification("⚠️ Usage: <code>/editstaff &lt;staff ref&gt; &lt;position|rate|staffid|payschedule|nextpaydate|phone|name|email|address&gt; [value]</code>\n<i>Example:</i> <code>/editstaff STF-JANE01 rate 40</code>\nOmit the value and the bot will ask you for it.", null, $targetChatId);
+                        return;
+                    }
+                    if ($value === '') {
+                        $this->startFlow($targetChatId, 'editstaff', ['value'], ['user_id' => $staffUser->id, 'field' => $field, 'staff_name' => $staffUser->name]);
+                        GeneralSettings::sendTelegramNotification($this->flowStepPrompt('editstaff', 'value', ['field' => $field, 'staff_name' => $staffUser->name]), null, $targetChatId);
+                    } else {
+                        $res = $this->applyStaffField($staffUser, $field, $value);
+                        GeneralSettings::sendTelegramNotification($res['message'], null, $targetChatId);
+                    }
+                    break;
+
+                case '/setrate':
+                    $ref = trim($parts[1] ?? '');
+                    $rateValue = trim($parts[2] ?? '');
+                    $staffUser = $ref ? $this->resolveStaffRef($ref) : null;
+                    if (!$staffUser || $rateValue === '') {
+                        GeneralSettings::sendTelegramNotification("⚠️ Usage: <code>/setrate &lt;staff ref&gt; &lt;hourly rate&gt;</code>\n<i>Example:</i> <code>/setrate STF-JANE01 42.50</code>", null, $targetChatId);
+                        return;
+                    }
+                    $res = $this->applyStaffField($staffUser, 'rate', $rateValue);
+                    GeneralSettings::sendTelegramNotification($res['message'], null, $targetChatId);
+                    break;
+
+                case '/deletestaff':
+                    $ref = trim($parts[1] ?? '');
+                    $staffUser = $ref ? $this->resolveStaffRef($ref) : null;
+                    if (!$staffUser) {
+                        GeneralSettings::sendTelegramNotification("⚠️ Usage: <code>/deletestaff &lt;staff_id, id or email&gt;</code>", null, $targetChatId);
+                        return;
+                    }
+                    $this->startFlow($targetChatId, 'confirmdelete', ['confirm'], ['user_id' => $staffUser->id, 'kind' => 'staff', 'label' => $staffUser->name]);
+                    GeneralSettings::sendTelegramNotification($this->flowStepPrompt('confirmdelete', 'confirm', ['label' => $staffUser->name]), null, $targetChatId);
+                    break;
+
+                case '/deleteuser':
+                    $ref = trim($parts[1] ?? '');
+                    $delTarget = $ref ? $this->resolveUserRef($ref) : null;
+                    if (!$delTarget) {
+                        GeneralSettings::sendTelegramNotification("⚠️ Usage: <code>/deleteuser &lt;id/email/name&gt;</code>", null, $targetChatId);
+                        return;
+                    }
+                    if ($delTarget->hasRole('admin')) {
+                        GeneralSettings::sendTelegramNotification("🛡️ <b>Admin accounts cannot be deleted via Telegram.</b>", null, $targetChatId);
+                        return;
+                    }
+                    $this->startFlow($targetChatId, 'confirmdelete', ['confirm'], ['user_id' => $delTarget->id, 'kind' => 'user', 'label' => $delTarget->name]);
+                    GeneralSettings::sendTelegramNotification($this->flowStepPrompt('confirmdelete', 'confirm', ['label' => $delTarget->name]), null, $targetChatId);
+                    break;
+
+                case '/adjustbalance':
+                    $ref = trim($parts[1] ?? '');
+                    $restText = trim($parts[2] ?? '');
+                    $restParts = $restText !== '' ? explode(' ', $restText, 3) : [];
+                    $adjType = strtolower(trim($restParts[0] ?? ''));
+                    $adjAmount = trim($restParts[1] ?? '');
+                    $adjDesc = trim($restParts[2] ?? '');
+                    $adjUser = $ref ? $this->resolveStaffRef($ref) : null;
+
+                    if ($adjUser && in_array($adjType, ['bonus', 'debt', 'reimbursement'], true) && is_numeric(str_replace(['$', ','], '', $adjAmount)) && floatval(str_replace(['$', ','], '', $adjAmount)) > 0 && $adjDesc !== '') {
+                        $adjAmtF = floatval(str_replace(['$', ','], '', $adjAmount));
+                        $entry = StaffLedgerEntry::create([
+                            'user_id' => $adjUser->id,
+                            'type' => $adjType,
+                            'amount' => $adjAmtF,
+                            'paid_amount' => 0,
+                            'status' => 'approved',
+                            'description' => $adjDesc,
+                            'entry_date' => now()->toDateString(),
+                            'created_by' => 'admin',
+                        ]);
+                        $this->recalcStaffLedger($adjUser);
+                        try { ActivityLog::log('Ledger Adjustment (Telegram)', ucfirst($adjType) . ' $' . number_format($adjAmtF, 2) . ' for ' . $adjUser->name); } catch (\Throwable $e) {}
+                        GeneralSettings::sendTelegramNotification("✅ <b>Ledger entry #{$entry->id} added</b> for <b>" . htmlspecialchars($adjUser->name) . "</b>: " . ucfirst($adjType) . " <b>$" . number_format($adjAmtF, 2) . "</b> [Approved].\n📝 <i>" . htmlspecialchars($adjDesc) . "</i>", null, $targetChatId);
+                    } else {
+                        $flowSteps = [];
+                        $flowData = [];
+                        if ($adjUser) {
+                            $flowData['staff_user_id'] = $adjUser->id;
+                        } else {
+                            $flowSteps[] = 'staff';
+                        }
+                        if (in_array($adjType, ['bonus', 'debt', 'reimbursement'], true)) {
+                            $flowData['type'] = $adjType;
+                        } else {
+                            $flowSteps[] = 'type';
+                        }
+                        if ($adjAmount !== '' && is_numeric(str_replace(['$', ','], '', $adjAmount))) {
+                            $flowData['amount'] = $adjAmount;
+                        } else {
+                            $flowSteps[] = 'amount';
+                        }
+                        if ($adjDesc !== '') {
+                            $flowData['description'] = $adjDesc;
+                        } else {
+                            $flowSteps[] = 'description';
+                        }
+                        $flowSteps[] = 'paid';
+                        $this->startFlow($targetChatId, 'adjustbalance', $flowSteps, $flowData);
+                        $firstStep = $flowSteps[0] ?? 'staff';
+                        $intro = $adjUser ? "💵 <b>Ledger Adjustment for " . htmlspecialchars($adjUser->name) . "</b>\n" : '';
+                        GeneralSettings::sendTelegramNotification($intro . $this->flowStepPrompt('adjustbalance', $firstStep, $flowData), null, $targetChatId);
+                    }
+                    break;
+
+                case '/staffledger':
+                    $ref = trim($parts[1] ?? '');
+                    $staffUser = $ref ? $this->resolveStaffRef($ref) : null;
+                    if (!$staffUser) {
+                        GeneralSettings::sendTelegramNotification("⚠️ Usage: <code>/staffledger &lt;staff_id, id or email&gt;</code>", null, $targetChatId);
+                        return;
+                    }
+                    $entries = StaffLedgerEntry::where('user_id', $staffUser->id)->orderBy('id', 'desc')->take(8)->get();
+                    $ledgerMsg = "💵 <b>Ledger — " . htmlspecialchars($staffUser->name) . "</b>\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n";
+                    if ($entries->isEmpty()) {
+                        $ledgerMsg .= "No ledger entries yet. Use <code>/adjustbalance</code> to add one.\n";
+                    } else {
+                        foreach ($entries as $en) {
+                            $ledgerMsg .= "• <b>#" . $en->id . "</b> " . htmlspecialchars($en->type) . " $" . number_format($en->amount, 2)
+                                        . " [Paid $" . number_format(floatval($en->paid_amount ?? 0), 2) . " • " . ucfirst($en->status ?? '') . "]\n";
+                            if (!empty($en->description)) {
+                                $ledgerMsg .= "  └ <i>" . htmlspecialchars(mb_substr($en->description, 0, 90)) . "</i>\n";
+                            }
+                        }
+                    }
+                    $detailNow = $staffUser->staffDetail;
+                    if ($detailNow) {
+                        $ledgerMsg .= "\n💎 Outstanding — Bonus: $" . number_format(floatval($detailNow->bonus ?? 0), 2)
+                                    . " • Reimbursement: $" . number_format(floatval($detailNow->reimbursement ?? 0), 2)
+                                    . " • Debt: $" . number_format(floatval($detailNow->debt ?? 0), 2)
+                                    . "\n<i>Record a payment: /payledger &lt;entry_id&gt; [amount]</i>";
+                    }
+                    GeneralSettings::sendTelegramNotification($ledgerMsg, null, $targetChatId);
+                    break;
+
+                case '/payledger':
+                    $entryId = trim($parts[1] ?? '');
+                    $payAmountText = trim($parts[2] ?? '');
+                    $ledgerEntry = $entryId ? StaffLedgerEntry::find(intval($entryId)) : null;
+                    if (!$ledgerEntry) {
+                        GeneralSettings::sendTelegramNotification("⚠️ Usage: <code>/payledger &lt;entry_id&gt; [amount]</code>\nFind entry IDs with <code>/staffledger &lt;ref&gt;</code>.", null, $targetChatId);
+                        return;
+                    }
+                    if ($payAmountText !== '' && is_numeric(str_replace(['$', ','], '', $payAmountText))) {
+                        GeneralSettings::sendTelegramNotification($this->applyLedgerPayment($ledgerEntry, floatval(str_replace(['$', ','], '', $payAmountText))), null, $targetChatId);
+                    } else {
+                        $remainingNow = floatval($ledgerEntry->amount - $ledgerEntry->paid_amount);
+                        $this->startFlow($targetChatId, 'payledger', ['amount'], ['entry_id' => $ledgerEntry->id]);
+                        GeneralSettings::sendTelegramNotification("💵 <b>Pay ledger entry #{$ledgerEntry->id}</b> (" . htmlspecialchars($ledgerEntry->type) . " $" . number_format($ledgerEntry->amount, 2) . ")\nRemaining balance: <b>$" . number_format($remainingNow, 2) . "</b>\n" . $this->flowStepPrompt('payledger', 'amount', []), null, $targetChatId);
+                    }
+                    break;
+
+                case '/payoutcard':
+                    $ref = trim($parts[1] ?? '');
+                    $payoutReq = $ref ? StaffPayoutRequest::with('user')->find($ref) : null;
+                    if (!$payoutReq) {
+                        GeneralSettings::sendTelegramNotification("⚠️ Usage: <code>/payoutcard &lt;payout_id&gt;</code> — IDs are on the /payouts list.", null, $targetChatId);
+                        return;
+                    }
+                    $payoutMsg = "💳 <b>Payout Request #{$payoutReq->id}</b>\n"
+                               . "━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
+                               . "👤 <b>Staff:</b> " . htmlspecialchars($payoutReq->user->name ?? 'Staff') . "\n"
+                               . "💰 <b>Amount:</b> $" . number_format($payoutReq->amount, 2) . "\n"
+                               . "📌 <b>Status:</b> " . ucfirst($payoutReq->status ?? 'pending') . "\n"
+                               . (!empty($payoutReq->notes) ? "📝 <b>Notes:</b> " . htmlspecialchars(mb_substr($payoutReq->notes, 0, 120)) . "\n" : "")
+                               . "📅 <b>Requested:</b> " . ($payoutReq->created_at ? $payoutReq->created_at->format('M d, Y H:i') : '—') . "\n";
+                    $payoutKb = null;
+                    if (($payoutReq->status ?? '') === 'pending') {
+                        $payoutKb = ['inline_keyboard' => [[
+                            ['text' => '✅ Pay Now', 'callback_data' => "appr_pay:{$payoutReq->id}"],
+                            ['text' => '❌ Reject', 'callback_data' => "rejc_pay:{$payoutReq->id}"],
+                        ]]];
+                    }
+                    GeneralSettings::sendTelegramNotification($payoutMsg, $payoutKb, $targetChatId);
+                    break;
+
+                case '/paystaff':
+                    $ref = trim($parts[1] ?? '');
+                    $restText = trim($parts[2] ?? '');
+                    $restParts = $restText !== '' ? explode(' ', $restText, 2) : [];
+                    $payAmountText = trim($restParts[0] ?? '');
+                    $payNotes = trim($restParts[1] ?? '');
+                    $payUser = $ref ? $this->resolveStaffRef($ref) : null;
+                    $cleanPayAmt = str_replace(['$', ','], '', $payAmountText);
+                    if ($payUser && $payAmountText !== '' && is_numeric($cleanPayAmt) && floatval($cleanPayAmt) > 0) {
+                        $payResult = $this->payStaffNow($payUser, floatval($cleanPayAmt), $payNotes);
+                        GeneralSettings::sendTelegramNotification(($payResult['success'] ? '✅ ' : '⚠️ ') . $payResult['message'] . ($payResult['success'] ? "\n👤 Paid to <b>" . htmlspecialchars($payUser->name) . "</b>." : ''), null, $targetChatId);
+                    } else {
+                        $flowSteps = [];
+                        $flowData = [];
+                        if ($payUser) {
+                            $flowData['staff_user_id'] = $payUser->id;
+                        } else {
+                            $flowSteps[] = 'staff';
+                        }
+                        if ($payAmountText !== '' && is_numeric($cleanPayAmt) && floatval($cleanPayAmt) > 0) {
+                            $flowData['amount'] = $payAmountText;
+                        } else {
+                            $flowSteps[] = 'amount';
+                        }
+                        $flowSteps[] = 'notes';
+                        $this->startFlow($targetChatId, 'paystaff', $flowSteps, $flowData);
+                        $firstStep = $flowSteps[0] ?? 'staff';
+                        $intro = $payUser ? "💳 <b>Pay " . htmlspecialchars($payUser->name) . " now</b>\n" : '';
+                        GeneralSettings::sendTelegramNotification($intro . $this->flowStepPrompt('paystaff', $firstStep, $flowData), null, $targetChatId);
+                    }
+                    break;
+
+                case '/forceclockout':
+                    $ref = trim($parts[1] ?? '');
+                    $clockUser = $ref ? $this->resolveStaffRef($ref) : null;
+                    $clockUserFallback = (!$clockUser && $ref) ? $this->resolveUserRef($ref) : null;
+                    $clockUser = $clockUser ?: $clockUserFallback;
+                    if (!$clockUser) {
+                        GeneralSettings::sendTelegramNotification("⚠️ Usage: <code>/forceclockout &lt;staff ref&gt;</code> — ends their currently open shift.", null, $targetChatId);
+                        return;
+                    }
+                    $openLog = StaffTimeLog::where('user_id', $clockUser->id)->whereNull('clocked_out_at')->orderBy('clocked_in_at', 'desc')->first();
+                    if (!$openLog) {
+                        GeneralSettings::sendTelegramNotification("⏱️ <b>" . htmlspecialchars($clockUser->name) . " has no open shift.</b> They are already clocked out.", null, $targetChatId);
+                        return;
+                    }
+                    $openLog->clocked_out_at = now();
+                    if (\Illuminate\Support\Facades\Schema::hasColumn('staff_time_logs', 'total_minutes')) {
+                        $openLog->total_minutes = intval($openLog->clocked_in_at->diffInMinutes(now()));
+                    }
+                    $openLog->save();
+                    $minsWorked = intval($openLog->clocked_in_at->diffInMinutes(now()));
+                    try { ActivityLog::log('Staff Force Clock-Out (Telegram)', $clockUser->name . ' shift ended by admin (' . $minsWorked . ' mins)'); } catch (\Throwable $e) {}
+                    GeneralSettings::sendTelegramNotification("⏱️ <b>Shift ended for " . htmlspecialchars($clockUser->name) . ".</b>\nClocked in " . $openLog->clocked_in_at->format('M d, H:i') . " → worked <b>" . floor($minsWorked / 60) . "h " . ($minsWorked % 60) . "m</b>.", null, $targetChatId);
+                    break;
+
+                case '/stafftasks':
+                    $ref = trim($parts[1] ?? '');
+                    $tasksUser = $ref ? $this->resolveUserRef($ref) : null;
+                    if (!$tasksUser) {
+                        GeneralSettings::sendTelegramNotification("⚠️ Usage: <code>/stafftasks &lt;staff ref&gt;</code>", null, $targetChatId);
+                        return;
+                    }
+                    $staffTasksList = StaffTask::where('staff_user_id', $tasksUser->id)->orderBy('id', 'desc')->take(6)->get();
+                    if ($staffTasksList->isEmpty()) {
+                        GeneralSettings::sendTelegramNotification("📋 <b>No tasks for " . htmlspecialchars($tasksUser->name) . " yet.</b>\nUse <code>/addtask</code> to assign one.", null, $targetChatId);
+                        return;
+                    }
+                    $staffTasksMsg = "📋 <b>Tasks — " . htmlspecialchars($tasksUser->name) . "</b>\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n";
+                    $staffTasksKb = ['inline_keyboard' => []];
+                    foreach ($staffTasksList as $sta) {
+                        $staffTasksMsg .= "• <b>#{$sta->id}</b> " . htmlspecialchars(mb_substr($sta->title ?: 'Task', 0, 60)) . " [" . strtoupper($sta->status ?? '') . "]" . (!empty($sta->due_date) ? " due " . date('M d', strtotime($sta->due_date)) : '') . "\n";
+                        if (in_array($sta->status ?? '', ['review', 'pending'], true)) {
+                            $staffTasksKb['inline_keyboard'][] = [
+                                ['text' => "✅ Approve task #{$sta->id}", 'callback_data' => "appr_tsk:{$sta->id}"],
+                                ['text' => "⚠️ Revise #{$sta->id}", 'callback_data' => "rejc_tsk:{$sta->id}"],
+                            ];
+                        }
+                    }
+                    GeneralSettings::sendTelegramNotification($staffTasksMsg, empty($staffTasksKb['inline_keyboard']) ? null : $staffTasksKb, $targetChatId);
+                    break;
+
                 default:
                     GeneralSettings::sendTelegramNotification("❓ Unknown command. Type <b>/help</b> for list of commands.", null, $targetChatId);
                     break;
@@ -1366,7 +1799,48 @@ class TelegramWebhookController extends Controller
             ],
         ];
 
-        return $prompts[$name][$step] ?? "👉 Reply with your answer (or /cancel to stop):";
+        $extraPrompts = [
+            'addstaff' => [
+                'name' => "👩‍💼 <b>New Staff Account — Full name?</b>\nReply with their full name, e.g. <code>Jane Smith</code>\n/cancel to stop anytime.",
+                'email' => "👩‍💼 <b>Staff email?</b>\nReply with their login email address.",
+                'phone' => "👩‍💼 <b>Staff phone?</b>\nReply with phone number, or <code>skip</code>.",
+                'staffid' => "👩‍💼 <b>Preferred Staff ID?</b>\nReply with a custom ID like <code>STF-JANE01</code>, or <code>skip</code> to auto-generate one.",
+                'position' => "👩‍💼 <b>Position / job title?</b>\nReply like <code>Tax Associate</code>, <code>Paralegal</code>, <code>Bookkeeper</code>… or <code>skip</code>.",
+                'rate' => "👩‍💼 <b>Hourly rate ($)?</b>\nReply like <code>35</code> or <code>35.50</code>, or <code>skip</code> for $0.",
+                'payschedule' => "👩‍💼 <b>Pay schedule?</b>\nReply: <code>weekly</code>, <code>bi-weekly</code>, <code>semi-monthly</code>, <code>monthly</code> or <code>quarterly</code> — or <code>skip</code> (= bi-weekly).",
+                'password' => "👩‍💼 <b>Login password?</b>\nReply <code>auto</code> to generate a secure temporary password and email it to them, or type a custom password (8+ characters).",
+            ],
+            'addclient' => [
+                'name' => "👤 <b>New Client Account — Full name?</b>\nReply with their full name.\n/cancel to stop anytime.",
+                'email' => "👤 <b>Client email?</b>\nReply with their login email address.",
+                'phone' => "👤 <b>Client phone?</b>\nReply with phone number, or <code>skip</code>.",
+                'address' => "👤 <b>Client address?</b>\nReply with address, or <code>skip</code>.",
+                'password' => "👤 <b>Login password?</b>\nReply <code>auto</code> to generate a secure temporary password and email it to them, or type a custom password (8+ characters).",
+            ],
+            'adjustbalance' => [
+                'staff' => "💵 <b>Ledger Adjustment — Which staff member?</b>\nReply with staff ID, user ID, email, or name.",
+                'type' => "💵 <b>Adjustment type?</b>\nReply: <code>bonus</code>, <code>debt</code> or <code>reimbursement</code>.",
+                'amount' => "💵 <b>Amount ($)?</b>\nReply with the amount, e.g. <code>500</code>",
+                'description' => "💵 <b>Description?</b>\nReply with a short description, e.g. <code>Performance bonus Dec</code> (or <code>skip</code>).",
+                'paid' => "💵 <b>Amount already paid?</b>\nReply with amount paid so far, or <code>skip</code> (= $0, stays Approved).",
+            ],
+            'paystaff' => [
+                'staff' => "💳 <b>Pay Staff — Who?</b>\nReply with staff ID, user ID, email, or name.",
+                'amount' => "💳 <b>Amount ($)?</b>\nReply with the amount to pay now, e.g. <code>1500</code>",
+                'notes' => "💳 <b>Notes?</b>\nReply with a short note, or <code>skip</code>.",
+            ],
+            'payledger' => [
+                'amount' => "💵 <b>Payment amount ($)?</b>\nReply with the amount to record against this ledger entry.",
+            ],
+            'editstaff' => [
+                'value' => "✏️ Reply with the new value for <b>" . htmlspecialchars($data['field'] ?? 'field') . "</b>\nCurrent staff: <b>" . htmlspecialchars($data['staff_name'] ?? '') . "</b> (or /cancel to stop):",
+            ],
+            'confirmdelete' => [
+                'confirm' => "🗑 <b>Delete " . htmlspecialchars($data['label'] ?? 'account') . "?</b>\nThis permanently removes the account and cannot be undone.\n\n👉 Reply with <code>DELETE</code> to confirm, or /cancel to stop.",
+            ],
+        ];
+
+        return $extraPrompts[$name][$step] ?? $prompts[$name][$step] ?? "👉 Reply with your answer (or /cancel to stop):";
     }
 
     /**
@@ -1457,6 +1931,78 @@ class TelegramWebhookController extends Controller
             } elseif ($flow['name'] === 'addtask' && $stepName === 'due' && !$isSkip) {
                 if (!strtotime($text)) {
                     $retry = "❌ Couldn't read that date. Reply like <code>2026-12-20</code>, or <code>skip</code>.";
+                }
+            } elseif (($flow['name'] === 'addstaff' || $flow['name'] === 'addclient') && $stepName === 'email') {
+                if (!filter_var($text, FILTER_VALIDATE_EMAIL)) {
+                    $retry = "❌ '{$text}' doesn't look like a valid email. Reply with a proper email address.";
+                } elseif (User::where('email', $text)->exists()) {
+                    $retry = "❌ An account with email '{$text}' already exists. Reply with a different email, or /cancel.";
+                }
+            } elseif ($flow['name'] === 'addstaff' && $stepName === 'staffid' && !$isSkip) {
+                $preferredId = strtoupper(trim($text));
+                if (!preg_match('/^[A-Z0-9\-]{3,20}$/', $preferredId)) {
+                    $retry = "❌ Staff ID must be 3–20 characters (letters, numbers, dashes), e.g. <code>STF-JANE01</code>. Or reply <code>skip</code>.";
+                } elseif (StaffDetail::where('staff_id', $preferredId)->exists()) {
+                    $retry = "❌ Staff ID '{$preferredId}' is already taken. Reply with a different ID, or <code>skip</code> to auto-generate.";
+                }
+            } elseif ($flow['name'] === 'addstaff' && $stepName === 'rate' && !$isSkip) {
+                $cleanRate = str_replace(['$', ','], '', $text);
+                if (!is_numeric($cleanRate) || floatval($cleanRate) < 0) {
+                    $retry = "❌ '{$text}' is not a valid rate. Reply like <code>35</code> or <code>35.50</code>, or <code>skip</code>.";
+                }
+            } elseif ($flow['name'] === 'addstaff' && $stepName === 'payschedule' && !$isSkip) {
+                if (!in_array(strtolower(trim($text)), ['weekly', 'bi-weekly', 'monthly', 'semi-monthly', 'quarterly'], true)) {
+                    $retry = "❌ Invalid pay schedule. Reply: <code>weekly</code>, <code>bi-weekly</code>, <code>semi-monthly</code>, <code>monthly</code> or <code>quarterly</code> — or <code>skip</code>.";
+                }
+            } elseif (($flow['name'] === 'addstaff' || $flow['name'] === 'addclient') && $stepName === 'password') {
+                if (strtolower($text) !== 'auto' && strlen($text) < 8) {
+                    $retry = "❌ Password must be at least 8 characters — or reply <code>auto</code> to generate + email a secure temporary one.";
+                }
+            } elseif ($flow['name'] === 'adjustbalance' && $stepName === 'staff') {
+                $adjStaff = $this->resolveStaffRef($text);
+                if (!$adjStaff) {
+                    $retry = "❌ Staff member not found for '{$text}'. Reply with Staff ID, user ID, email or name.";
+                } else {
+                    $flow['data']['staff_user_id'] = $adjStaff->id;
+                }
+            } elseif ($flow['name'] === 'adjustbalance' && $stepName === 'type') {
+                if (!in_array(strtolower(trim($text)), ['bonus', 'debt', 'reimbursement'], true)) {
+                    $retry = "❌ Invalid type. Reply: <code>bonus</code>, <code>debt</code> or <code>reimbursement</code>.";
+                }
+            } elseif ($flow['name'] === 'adjustbalance' && $stepName === 'amount') {
+                $cleanAdj = str_replace(['$', ','], '', $text);
+                if (!is_numeric($cleanAdj) || floatval($cleanAdj) <= 0) {
+                    $retry = "❌ '{$text}' is not a valid amount. Reply with a number like <code>500</code>.";
+                }
+            } elseif ($flow['name'] === 'adjustbalance' && $stepName === 'paid' && !$isSkip) {
+                $cleanPaid = str_replace(['$', ','], '', $text);
+                $adjAmount = floatval(str_replace(['$', ','], '', (string)($flow['data']['amount'] ?? 0)));
+                if (!is_numeric($cleanPaid) || floatval($cleanPaid) < 0 || floatval($cleanPaid) > $adjAmount) {
+                    $retry = "❌ Paid amount must be a number between 0 and the entry amount ($" . number_format($adjAmount, 2) . "), or <code>skip</code>.";
+                }
+            } elseif ($flow['name'] === 'paystaff' && $stepName === 'staff') {
+                $payStaffUser = $this->resolveStaffRef($text);
+                if (!$payStaffUser) {
+                    $retry = "❌ Staff member not found for '{$text}'. Reply with Staff ID, user ID, email or name.";
+                } else {
+                    $flow['data']['staff_user_id'] = $payStaffUser->id;
+                }
+            } elseif ($flow['name'] === 'paystaff' && $stepName === 'amount') {
+                $cleanPay = str_replace(['$', ','], '', $text);
+                if (!is_numeric($cleanPay) || floatval($cleanPay) <= 0) {
+                    $retry = "❌ '{$text}' is not a valid amount. Reply with a number like <code>1500</code>.";
+                }
+            } elseif ($flow['name'] === 'payledger' && $stepName === 'amount') {
+                $cleanPayLedger = str_replace(['$', ','], '', $text);
+                $ledgerEntry = StaffLedgerEntry::find($flow['data']['entry_id'] ?? 0);
+                $remaining = $ledgerEntry ? floatval($ledgerEntry->amount - $ledgerEntry->paid_amount) : 0;
+                if (!is_numeric($cleanPayLedger) || floatval($cleanPayLedger) <= 0 || floatval($cleanPayLedger) > $remaining) {
+                    $retry = "❌ Payment must be a number between $0.01 and the remaining balance ($" . number_format($remaining, 2) . ").";
+                }
+            } elseif ($flow['name'] === 'editstaff' && $stepName === 'value') {
+                $fieldCheck = $this->validateStaffFieldValue($flow['data']['field'] ?? '', $text, $flow['data']['user_id'] ?? 0);
+                if ($fieldCheck !== true) {
+                    $retry = $fieldCheck;
                 }
             }
 
@@ -1576,6 +2122,171 @@ class TelegramWebhookController extends Controller
             try { ActivityLog::log('Task Created (Telegram)', "Task #{$task->id} \"{$task->title}\" created"); } catch (\Throwable $e) {}
             $staff = $task->user;
             GeneralSettings::sendTelegramNotification("✅ <b>Task #{$task->id} created</b>" . ($staff ? " for <b>" . htmlspecialchars($staff->name) . "</b>" : '') . "\n📋 <i>" . htmlspecialchars($task->title) . "</i>", null, $chatId);
+            return;
+        }
+
+        if ($name === 'addstaff') {
+            $created = $this->createStaffAccount($data);
+            if (!$created['success']) {
+                GeneralSettings::sendTelegramNotification("⚠️ " . $created['message'], null, $chatId);
+                return;
+            }
+            $newUser = $created['user'];
+            $detail = $newUser->staffDetail;
+            $confirmMsg = "✅ <b>Staff account created!</b>\n"
+                        . "━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
+                        . "👤 <b>Name:</b> " . htmlspecialchars($newUser->name) . "\n"
+                        . "📧 <b>Email:</b> " . htmlspecialchars($newUser->email) . "\n"
+                        . "🆔 <b>User ID:</b> #{$newUser->id}\n"
+                        . "🎫 <b>Staff ID:</b> " . htmlspecialchars($detail->staff_id ?? '—') . "\n"
+                        . "💼 <b>Position:</b> " . htmlspecialchars($detail->position ?? '—') . "\n"
+                        . "💰 <b>Rate:</b> $" . number_format(floatval($detail->hourly_rate ?? 0), 2) . "/hr (" . htmlspecialchars($detail->pay_schedule ?? 'bi-weekly') . ")\n";
+            if (!empty($created['pin'])) {
+                $confirmMsg .= "🔒 <b>Security PIN:</b> <code>{$created['pin']}</code> (share this with them privately)\n";
+            }
+            $confirmMsg .= !empty($created['emailed'])
+                ? "📧 <i>Temporary login credentials emailed to the staff member.</i>"
+                : "🔑 <i>Use the password you set — share it with them privately.</i>";
+            GeneralSettings::sendTelegramNotification($confirmMsg, null, $chatId);
+            $this->sendStaffCard($newUser, $chatId);
+            return;
+        }
+
+        if ($name === 'addclient') {
+            $created = $this->createClientAccount($data);
+            if (!$created['success']) {
+                GeneralSettings::sendTelegramNotification("⚠️ " . $created['message'], null, $chatId);
+                return;
+            }
+            $newClient = $created['user'];
+            $confirmMsg = "✅ <b>Client account created!</b>\n"
+                        . "━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
+                        . "👤 <b>Name:</b> " . htmlspecialchars($newClient->name) . "\n"
+                        . "📧 <b>Email:</b> " . htmlspecialchars($newClient->email) . "\n"
+                        . "🆔 <b>User ID:</b> #{$newClient->id} (#CLI-" . sprintf('%05d', $newClient->id) . ")\n";
+            if (!empty($created['pin'])) {
+                $confirmMsg .= "🔒 <b>Security PIN:</b> <code>{$created['pin']}</code>\n";
+            }
+            $confirmMsg .= !empty($created['emailed'])
+                ? "📧 <i>Temporary login credentials emailed to the client.</i>"
+                : "🔑 <i>Use the password you set — share it with them privately.</i>";
+            GeneralSettings::sendTelegramNotification($confirmMsg, null, $chatId);
+            return;
+        }
+
+        if ($name === 'adjustbalance') {
+            $adjUser = User::with('staffDetail')->find($data['staff_user_id'] ?? 0);
+            if (!$adjUser) {
+                GeneralSettings::sendTelegramNotification("❌ Staff member not found anymore.", null, $chatId);
+                return;
+            }
+            $adjType = strtolower(trim($data['type'] ?? 'bonus'));
+            $adjAmount = floatval(str_replace(['$', ','], '', (string)($data['amount'] ?? 0)));
+            $paidRaw = trim((string)($data['paid'] ?? 'skip'));
+            $paidAmount = (strtolower($paidRaw) === 'skip' || $paidRaw === '') ? 0.0 : floatval(str_replace(['$', ','], '', $paidRaw));
+            $adjStatus = 'approved';
+            if ($paidAmount >= $adjAmount && $adjAmount > 0) {
+                $adjStatus = 'paid';
+            } elseif ($paidAmount > 0) {
+                $adjStatus = 'partially_paid';
+            }
+            $adjDesc = (strtolower(trim($data['description'] ?? '')) === 'skip') ? ucfirst($adjType) . ' adjustment via Telegram' : ($data['description'] ?? '');
+            $entry = StaffLedgerEntry::create([
+                'user_id' => $adjUser->id,
+                'type' => $adjType,
+                'amount' => $adjAmount,
+                'paid_amount' => $paidAmount,
+                'status' => $adjStatus,
+                'description' => $adjDesc,
+                'entry_date' => now()->toDateString(),
+                'created_by' => 'admin',
+            ]);
+            $this->recalcStaffLedger($adjUser);
+            try { ActivityLog::log('Ledger Adjustment (Telegram)', ucfirst($adjType) . ' $' . number_format($adjAmount, 2) . ' for ' . $adjUser->name); } catch (\Throwable $e) {}
+            $adjUser->refresh();
+            $detail = $adjUser->staffDetail;
+            GeneralSettings::sendTelegramNotification(
+                "✅ <b>Ledger entry #{$entry->id} added</b> for <b>" . htmlspecialchars($adjUser->name) . "</b>\n"
+                . "💵 " . ucfirst($adjType) . ": <b>$" . number_format($adjAmount, 2) . "</b> [" . ucfirst($adjStatus) . "]\n"
+                . "📝 <i>" . htmlspecialchars($adjDesc) . "</i>\n"
+                . "━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
+                . "💰 Bonus outstanding: $" . number_format(floatval($detail->bonus ?? 0), 2) . "\n"
+                . "💳 Reimbursement outstanding: $" . number_format(floatval($detail->reimbursement ?? 0), 2) . "\n"
+                . "⚠️ Debt outstanding: $" . number_format(floatval($detail->debt ?? 0), 2),
+                null, $chatId
+            );
+            return;
+        }
+
+        if ($name === 'paystaff') {
+            $payUser = $this->resolveStaffRef($data['staff_user_id'] ?? '');
+            if (!$payUser) {
+                $payUser = User::find($data['staff_user_id'] ?? 0);
+            }
+            if (!$payUser) {
+                GeneralSettings::sendTelegramNotification("❌ Staff member not found anymore.", null, $chatId);
+                return;
+            }
+            $payAmount = floatval(str_replace(['$', ','], '', (string)($data['amount'] ?? 0)));
+            $payNotes = (strtolower(trim($data['notes'] ?? '')) === 'skip') ? '' : trim((string)($data['notes'] ?? ''));
+            $payResult = $this->payStaffNow($payUser, $payAmount, $payNotes);
+            GeneralSettings::sendTelegramNotification(($payResult['success'] ? '✅ ' : '⚠️ ') . $payResult['message'] . ($payResult['success'] ? "\n👤 Paid to <b>" . htmlspecialchars($payUser->name) . "</b>." : ''), null, $chatId);
+            return;
+        }
+
+        if ($name === 'payledger') {
+            $entry = StaffLedgerEntry::find($data['entry_id'] ?? 0);
+            if (!$entry) {
+                GeneralSettings::sendTelegramNotification("❌ Ledger entry not found anymore.", null, $chatId);
+                return;
+            }
+            $payAmt = floatval(str_replace(['$', ','], '', (string)($data['amount'] ?? 0)));
+            GeneralSettings::sendTelegramNotification($this->applyLedgerPayment($entry, $payAmt), null, $chatId);
+            return;
+        }
+
+        if ($name === 'editstaff') {
+            $editUser = User::with('staffDetail')->find($data['user_id'] ?? 0);
+            if (!$editUser) {
+                GeneralSettings::sendTelegramNotification("❌ Staff member not found anymore.", null, $chatId);
+                return;
+            }
+            $res = $this->applyStaffField($editUser, $data['field'] ?? '', $data['value'] ?? '');
+            GeneralSettings::sendTelegramNotification($res['message'], null, $chatId);
+            if ($res['success']) {
+                $this->sendStaffCard($editUser, $chatId);
+            }
+            return;
+        }
+
+        if ($name === 'confirmdelete') {
+            $confirmText = strtoupper(trim($data['confirm'] ?? ''));
+            if ($confirmText !== 'DELETE') {
+                GeneralSettings::sendTelegramNotification("🛑 <b>Deletion cancelled</b> — you didn't type DELETE. Account kept safe.", null, $chatId);
+                return;
+            }
+            $delUser = User::find($data['user_id'] ?? 0);
+            if (!$delUser) {
+                GeneralSettings::sendTelegramNotification("❌ Account not found anymore.", null, $chatId);
+                return;
+            }
+            $delLabel = $data['label'] ?? $delUser->name;
+            $delKind = $data['kind'] ?? 'user';
+            if ($delKind === 'staff' && !$delUser->hasRole('staff')) {
+                GeneralSettings::sendTelegramNotification("⚠️ <b>" . htmlspecialchars($delLabel) . "</b> is not a staff member — deletion blocked.", null, $chatId);
+                return;
+            }
+            if ($delKind === 'user' && $delUser->hasRole('admin')) {
+                GeneralSettings::sendTelegramNotification("🛡️ <b>Admin accounts cannot be deleted via Telegram.</b>", null, $chatId);
+                return;
+            }
+            try {
+                $delUser->delete();
+                try { ActivityLog::log('User Deleted (Telegram)', "Deleted {$delKind} {$delLabel} (#{$delUser->id})"); } catch (\Throwable $e) {}
+                GeneralSettings::sendTelegramNotification("🗑 <b>Account deleted:</b> " . htmlspecialchars($delLabel) . " (#{$delUser->id}).", null, $chatId);
+            } catch (\Throwable $e) {
+                GeneralSettings::sendTelegramNotification("⚠️ Could not delete <b>" . htmlspecialchars($delLabel) . "</b>: " . htmlspecialchars($e->getMessage()), null, $chatId);
+            }
             return;
         }
     }
@@ -1853,6 +2564,483 @@ class TelegramWebhookController extends Controller
             }
         } catch (\Throwable $e) {
             Log::warning('Telegram syncContactSections failed: ' . $e->getMessage());
+        }
+    }
+
+    // ============ Staff management helpers (mirror admin portal mechanics) ============
+
+    private function resolveStaffRef($ref)
+    {
+        $ref = trim((string)$ref);
+        if ($ref === '') {
+            return null;
+        }
+        if (str_starts_with(strtoupper($ref), 'STF-')) {
+            $detail = StaffDetail::where('staff_id', strtoupper($ref))->first();
+            return $detail ? User::with('staffDetail')->find($detail->user_id) : null;
+        }
+        $user = $this->resolveUserRef($ref);
+        if (!$user) {
+            return null;
+        }
+        $user->load('staffDetail');
+        return $user->staffDetail ? $user : null;
+    }
+
+    private function computeStaffBalance($user)
+    {
+        $detail = $user->staffDetail;
+        $hourlyRate = $detail ? floatval($detail->hourly_rate ?? 0) : 0;
+        $timeLogs = StaffTimeLog::where('user_id', $user->id)->whereNotNull('clocked_out_at')->get();
+        $totalMinutes = $timeLogs->sum('total_minutes');
+        $totalHours = round($totalMinutes / 60, 2);
+        $totalEarned = round($totalHours * $hourlyRate, 2);
+
+        $entries = StaffLedgerEntry::where('user_id', $user->id)->get();
+        $reimbursements = $entries->where('type', 'reimbursement')->where('status', 'approved')->sum('amount');
+        $bonuses = $entries->where('type', 'bonus')->where('status', 'approved')->sum('amount');
+        $debts = $entries->where('type', 'debt')->where('status', 'approved')->sum('amount');
+        $netLedger = ($reimbursements + $bonuses) - $debts;
+
+        $totalGross = $totalEarned + $netLedger;
+        $totalPaidOut = StaffPayoutRequest::where('user_id', $user->id)->whereIn('status', ['approved', 'paid'])->sum('amount');
+        $pendingPayouts = StaffPayoutRequest::where('user_id', $user->id)->where('status', 'pending')->sum('amount');
+
+        return [
+            'rate' => $hourlyRate,
+            'hours' => $totalHours,
+            'earned' => $totalEarned,
+            'net_adj' => round($netLedger, 2),
+            'gross' => round($totalGross, 2),
+            'paid_out' => round(floatval($totalPaidOut), 2),
+            'pending' => round(floatval($pendingPayouts), 2),
+            'claimable' => round(max(0, $totalGross - $totalPaidOut - $pendingPayouts), 2),
+        ];
+    }
+
+    private function sendStaffBalanceMsg($user, $chatId)
+    {
+        $b = $this->computeStaffBalance($user);
+        $msg = "💰 <b>Staff Balance — " . htmlspecialchars($user->name) . "</b>\n"
+             . "━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
+             . "⏱️ <b>Hourly Rate:</b> $" . number_format($b['rate'], 2) . "/hr\n"
+             . "🕒 <b>Hours Worked:</b> {$b['hours']} hrs\n"
+             . "💵 <b>Accumulated Wages:</b> $" . number_format($b['earned'], 2) . "\n"
+             . "📊 <b>Net Adjustments:</b> " . ($b['net_adj'] >= 0 ? '+' : '-') . "$" . number_format(abs($b['net_adj']), 2) . "\n"
+             . "💳 <b>Disbursed / Paid:</b> $" . number_format($b['paid_out'], 2) . "\n"
+             . "⏳ <b>Pending Payout Holds:</b> $" . number_format($b['pending'], 2) . "\n"
+             . "━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
+             . "💎 <b>Available Claimable Balance:</b> $" . number_format($b['claimable'], 2);
+        GeneralSettings::sendTelegramNotification($msg, null, $chatId);
+    }
+
+    private function sendStaffCard($user, $chatId)
+    {
+        $detail = $user->staffDetail;
+        $isLocked = (bool)($user->is_locked ?? false) || (!empty($user->account_locked_until) && $user->account_locked_until > now());
+        $isActive = $detail ? (bool)$detail->is_active : true;
+        $openShift = StaffTimeLog::where('user_id', $user->id)->whereNull('clocked_out_at')->first();
+        $pendingTasks = StaffTask::where('staff_user_id', $user->id)->whereIn('status', ['review', 'pending'])->count();
+        $b = $this->computeStaffBalance($user);
+
+        $msg = "👩‍💼 <b>Staff Card — " . htmlspecialchars($user->name) . "</b>\n"
+             . "━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
+             . "🆔 <b>User ID:</b> #{$user->id}\n"
+             . "🎫 <b>Staff ID:</b> " . htmlspecialchars($detail->staff_id ?? '—') . "\n"
+             . "📧 <b>Email:</b> " . htmlspecialchars($user->email) . "\n"
+             . "📞 <b>Phone:</b> " . htmlspecialchars($user->phone ?: '—') . "\n"
+             . "💼 <b>Position:</b> " . htmlspecialchars($detail->position ?? '—') . "\n"
+             . "💰 <b>Rate:</b> $" . number_format(floatval($detail->hourly_rate ?? 0), 2) . "/hr (" . htmlspecialchars($detail->pay_schedule ?? '—') . ")\n"
+             . "📅 <b>Next Pay:</b> " . (!empty($detail->next_pay_date) ? \Illuminate\Support\Carbon::parse($detail->next_pay_date)->format('M d, Y') : '—') . "\n"
+             . "📌 <b>Account:</b> " . ($isLocked ? '🔒 Suspended/Locked' : '🟢 Active login') . " • Record: " . ($isActive ? '🟢 Active' : '⚫ Closed/Inactive') . "\n"
+             . "⏱️ <b>Shift:</b> " . ($openShift ? '🟢 Clocked in since ' . $openShift->clocked_in_at->format('H:i') : 'Not clocked in') . "\n"
+             . "📋 <b>Pending Tasks:</b> {$pendingTasks}\n"
+             . "💎 <b>Claimable Balance:</b> $" . number_format($b['claimable'], 2) . "\n\n"
+             . "👇 <b>Manage — tap an action:</b>";
+
+        $lockLabel = $isLocked ? '🟢 Activate Account' : '🔒 Suspend Account';
+        $keyboard = [
+            'inline_keyboard' => [
+                [
+                    ['text' => $lockLabel, 'callback_data' => "stafflock:{$user->id}"],
+                    ['text' => '💰 Balance', 'callback_data' => "staffbal:{$user->id}"],
+                ],
+                [
+                    ['text' => '💳 Payouts', 'callback_data' => "staffpays:{$user->id}"],
+                    ['text' => '📋 Tasks', 'callback_data' => "stafftasks:{$user->id}"],
+                ],
+                [
+                    ['text' => '🗑 Delete Staff…', 'callback_data' => "staffdel:{$user->id}"],
+                ],
+            ]
+        ];
+        GeneralSettings::sendTelegramNotification($msg, $keyboard, $chatId);
+    }
+
+    private function toggleStaffLock($user, $mode = 'toggle')
+    {
+        $currentlyLocked = (bool)($user->is_locked ?? false) || (!empty($user->account_locked_until) && $user->account_locked_until > now());
+        $detail = $user->staffDetail;
+        $action = 'toggle';
+
+        if ($mode === 'unlock') {
+            $action = 'unlock';
+        } elseif ($mode === 'close') {
+            $action = 'close';
+        } elseif ($mode === 'lock') {
+            $action = 'lock';
+        } elseif ($currentlyLocked) {
+            $action = 'unlock';
+        } else {
+            $action = 'lock';
+        }
+
+        if ($action === 'lock' || $action === 'close') {
+            $user->is_locked = true;
+            $user->account_locked_until = now()->addDays(365);
+            $user->save();
+            if ($action === 'close' && $detail) {
+                $detail->update(['is_active' => 0]);
+            }
+            try { \App\Models\SystemAuditLog::logAction($action === 'close' ? 'STAFF_CLOSED' : 'STAFF_LOCKED', "Admin " . ($action === 'close' ? 'closed' : 'locked') . " staff member #{$user->id} ({$user->email}) via Telegram", null, 'admin'); } catch (\Throwable $e) {}
+            try { ActivityLog::log($action === 'close' ? 'Staff Closed (Telegram)' : 'Staff Suspended (Telegram)', $user->name . ' account ' . ($action === 'close' ? 'closed' : 'suspended')); } catch (\Throwable $e) {}
+            return ($action === 'close' ? "⚫ " : "🔒 ") . "<b>" . htmlspecialchars($user->name) . "</b> has been " . ($action === 'close' ? "<b>closed</b> — login locked and staff record marked inactive." : "<b>suspended</b> — login is now locked.") . "\nReopen anytime with <code>/reopenstaff</code>.";
+        }
+
+        $user->is_locked = false;
+        $user->account_locked_until = null;
+        $user->failed_pin_attempts = 0;
+        $user->save();
+        if ($detail && !$detail->is_active) {
+            $detail->update(['is_active' => 1]);
+        }
+        try { \App\Models\SystemAuditLog::logAction('STAFF_UNLOCKED', "Admin unlocked staff member #{$user->id} ({$user->email}) via Telegram", null, 'admin'); } catch (\Throwable $e) {}
+        try { ActivityLog::log('Staff Unsuspended (Telegram)', $user->name . ' account reactivated'); } catch (\Throwable $e) {}
+        return "🟢 <b>" . htmlspecialchars($user->name) . "</b> is <b>active again</b> — locks cleared, PIN attempts reset.";
+    }
+
+    private function staffFieldAliases()
+    {
+        return [
+            'position' => ['target' => 'detail', 'column' => 'position', 'label' => 'Position'],
+            'rate' => ['target' => 'detail', 'column' => 'hourly_rate', 'label' => 'Hourly Rate'],
+            'hourly_rate' => ['target' => 'detail', 'column' => 'hourly_rate', 'label' => 'Hourly Rate'],
+            'staffid' => ['target' => 'detail', 'column' => 'staff_id', 'label' => 'Staff ID'],
+            'staff_id' => ['target' => 'detail', 'column' => 'staff_id', 'label' => 'Staff ID'],
+            'payschedule' => ['target' => 'detail', 'column' => 'pay_schedule', 'label' => 'Pay Schedule'],
+            'pay_schedule' => ['target' => 'detail', 'column' => 'pay_schedule', 'label' => 'Pay Schedule'],
+            'nextpaydate' => ['target' => 'detail', 'column' => 'next_pay_date', 'label' => 'Next Pay Date'],
+            'positon' => ['target' => 'detail', 'column' => 'position', 'label' => 'Position'],
+            'name' => ['target' => 'user', 'column' => 'name', 'label' => 'Name'],
+            'phone' => ['target' => 'user', 'column' => 'phone', 'label' => 'Phone'],
+            'email' => ['target' => 'user', 'column' => 'email', 'label' => 'Email'],
+            'address' => ['target' => 'user', 'column' => 'address', 'label' => 'Address'],
+        ];
+    }
+
+    private function validateStaffFieldValue($field, $value, $userId)
+    {
+        $aliases = $this->staffFieldAliases();
+        $key = strtolower(trim((string)$field));
+        if (!isset($aliases[$key])) {
+            return "❌ Unknown field '{$field}'.\nUse: position, rate, staffid, payschedule, nextpaydate, name, phone, email or address.";
+        }
+        $value = trim((string)$value);
+        if ($value === '') {
+            return "❌ Empty value — reply with the new value, or /cancel.";
+        }
+        $column = $aliases[$key]['column'];
+        if ($column === 'hourly_rate') {
+            $clean = str_replace(['$', ','], '', $value);
+            if (!is_numeric($clean) || floatval($clean) < 0) {
+                return "❌ Rate must be a number like <code>40</code> or <code>42.50</code>.";
+            }
+        } elseif ($column === 'staff_id') {
+            $sid = strtoupper($value);
+            if (!preg_match('/^[A-Z0-9\-]{3,20}$/', $sid)) {
+                return "❌ Staff ID must be 3–20 characters (letters, numbers, dashes), e.g. <code>STF-JANE01</code>.";
+            }
+            $exists = StaffDetail::where('staff_id', $sid)->where('user_id', '!=', $userId)->exists();
+            if ($exists) {
+                return "❌ Staff ID '{$sid}' is already taken by another staff member.";
+            }
+        } elseif ($column === 'pay_schedule') {
+            if (!in_array(strtolower($value), ['weekly', 'bi-weekly', 'monthly', 'semi-monthly', 'quarterly'], true)) {
+                return "❌ Invalid pay schedule. Use: weekly, bi-weekly, semi-monthly, monthly or quarterly.";
+            }
+        } elseif ($column === 'next_pay_date') {
+            if (!strtotime($value)) {
+                return "❌ Couldn't read that date. Reply like <code>2026-12-20</code>.";
+            }
+        } elseif ($column === 'email') {
+            if (!filter_var($value, FILTER_VALIDATE_EMAIL)) {
+                return "❌ '{$value}' doesn't look like a valid email.";
+            }
+            if (User::where('email', $value)->where('id', '!=', $userId)->exists()) {
+                return "❌ That email already belongs to another account.";
+            }
+        }
+        return true;
+    }
+
+    private function applyStaffField($user, $field, $value)
+    {
+        $aliases = $this->staffFieldAliases();
+        $key = strtolower(trim((string)$field));
+        $value = trim((string)$value);
+
+        $validation = $this->validateStaffFieldValue($key, $value, $user->id);
+        if ($validation !== true) {
+            return ['success' => false, 'message' => $validation];
+        }
+
+        $spec = $aliases[$key];
+        $column = $spec['column'];
+        $storedValue = $value;
+
+        if ($spec['target'] === 'detail') {
+            $detail = $user->staffDetail;
+            if (!$detail) {
+                $detail = StaffDetail::create([
+                    'user_id' => $user->id,
+                    'staff_id' => 'STF-' . rand(100000, 999999),
+                    'is_active' => 1,
+                ]);
+                $user->setRelation('staffDetail', $detail);
+            }
+            if ($column === 'hourly_rate') {
+                $storedValue = floatval(str_replace(['$', ','], '', $value));
+            } elseif ($column === 'staff_id') {
+                $storedValue = strtoupper($value);
+            } elseif ($column === 'pay_schedule') {
+                $storedValue = strtolower($value);
+            } elseif ($column === 'next_pay_date') {
+                $storedValue = date('Y-m-d', strtotime($value));
+            }
+            $detail->{$column} = $storedValue;
+            $detail->save();
+        } else {
+            $user->{$column} = $value;
+            $user->save();
+        }
+
+        try { ActivityLog::log('Staff Updated (Telegram)', "Updated {$spec['label']} for {$user->name} (#{$user->id}) to: {$storedValue}"); } catch (\Throwable $e) {}
+
+        $displayValue = ($column === 'hourly_rate') ? '$' . number_format(floatval($storedValue), 2) . '/hr' : (string)$storedValue;
+        return [
+            'success' => true,
+            'message' => "✅ <b>" . htmlspecialchars($user->name) . "'s " . $spec['label'] . " updated</b> to <code>" . htmlspecialchars($displayValue) . "</code>.",
+        ];
+    }
+
+    private function recalcStaffLedger($user)
+    {
+        try {
+            $detail = $user->staffDetail;
+            if ($detail) {
+                $totals = $user->staffLedgerEntries()
+                    ->where('status', '!=', 'pending')
+                    ->selectRaw("
+                        SUM(CASE WHEN type = 'reimbursement' THEN (amount - paid_amount) ELSE 0 END) as total_reim,
+                        SUM(CASE WHEN type = 'debt' THEN (amount - paid_amount) ELSE 0 END) as total_debt,
+                        SUM(CASE WHEN type = 'bonus' THEN (amount - paid_amount) ELSE 0 END) as total_bonus
+                    ")
+                    ->first();
+                $detail->update([
+                    'reimbursement' => max(0, $totals->total_reim ?: 0.00),
+                    'debt' => max(0, $totals->total_debt ?: 0.00),
+                    'bonus' => max(0, $totals->total_bonus ?: 0.00),
+                ]);
+            }
+        } catch (\Throwable $e) {
+            Log::warning('Telegram recalcStaffLedger failed: ' . $e->getMessage());
+        }
+    }
+
+    private function payStaffNow($user, $amount, $notes = '')
+    {
+        $payout = StaffPayoutRequest::create([
+            'user_id' => $user->id,
+            'amount' => $amount,
+            'status' => 'pending',
+            'notes' => $notes !== '' ? $notes : 'Paid via Telegram by Admin',
+        ]);
+        $res = TelegramApprovalService::approveStaffPayout($payout->id, 'Telegram Admin');
+        $res['payout'] = $payout;
+        return $res;
+    }
+
+    private function applyLedgerPayment($entry, $amount)
+    {
+        $remaining = floatval($entry->amount - $entry->paid_amount);
+        if ($amount <= 0 || $amount > $remaining) {
+            return "⚠️ Payment must be between $0.01 and the remaining balance ($" . number_format($remaining, 2) . ") on entry #{$entry->id}.";
+        }
+        $newPaid = floatval($entry->paid_amount) + $amount;
+        $status = 'partially_paid';
+        if ($newPaid >= floatval($entry->amount)) {
+            $status = 'paid';
+        }
+        $entry->update([
+            'paid_amount' => $newPaid,
+            'status' => $status,
+        ]);
+        $entryUser = $entry->user;
+        if ($entryUser) {
+            $entryUser->load('staffDetail');
+            $this->recalcStaffLedger($entryUser);
+        }
+        try { ActivityLog::log('Ledger Payment (Telegram)', 'Recorded $' . number_format($amount, 2) . ' payment on ledger entry #' . $entry->id); } catch (\Throwable $e) {}
+        $newRemaining = floatval($entry->amount) - $newPaid;
+        return "✅ <b>Payment recorded on ledger entry #{$entry->id}.</b>\n"
+             . "💵 Paid: <b>$" . number_format($newPaid, 2) . "</b> of $" . number_format(floatval($entry->amount), 2)
+             . " — remaining <b>$" . number_format($newRemaining, 2) . "</b> [" . ucfirst($status) . "]\n"
+             . "👤 " . htmlspecialchars($entryUser ? $entryUser->name : 'Staff');
+    }
+
+    private function calcNextPayDateSimple($schedule)
+    {
+        $base = now();
+        switch (strtolower((string)$schedule)) {
+            case 'weekly':
+                return $base->addDays(7)->toDateString();
+            case 'semi-monthly':
+                return $base->addDays(15)->toDateString();
+            case 'monthly':
+                return $base->addMonthNoOverflow()->toDateString();
+            case 'quarterly':
+                return $base->addMonthsNoOverflow(3)->toDateString();
+            case 'bi-weekly':
+            default:
+                return $base->addDays(14)->toDateString();
+        }
+    }
+
+    private function createStaffAccount($data)
+    {
+        try {
+            $email = trim((string)($data['email'] ?? ''));
+            if (User::where('email', $email)->exists()) {
+                return ['success' => false, 'message' => "An account with email '{$email}' already exists."];
+            }
+
+            $staffIdRaw = strtoupper(trim((string)($data['staffid'] ?? '')));
+            if ($staffIdRaw === '' || strtolower($staffIdRaw) === 'SKIP') {
+                do {
+                    $staffId = 'STF-' . rand(100000, 999999);
+                } while (StaffDetail::where('staff_id', $staffId)->exists());
+            } else {
+                if (StaffDetail::where('staff_id', $staffIdRaw)->exists()) {
+                    return ['success' => false, 'message' => "Staff ID '{$staffIdRaw}' is already taken."];
+                }
+                $staffId = $staffIdRaw;
+            }
+
+            $positionRaw = trim((string)($data['position'] ?? ''));
+            $position = (strtolower($positionRaw) === 'skip' || $positionRaw === '') ? 'Staff' : $positionRaw;
+            $rateRaw = trim((string)($data['rate'] ?? 'skip'));
+            $hourlyRate = (strtolower($rateRaw) === 'skip' || $rateRaw === '') ? 0 : floatval(str_replace(['$', ','], '', $rateRaw));
+            $scheduleRaw = strtolower(trim((string)($data['payschedule'] ?? 'skip')));
+            $paySchedule = in_array($scheduleRaw, ['weekly', 'bi-weekly', 'monthly', 'semi-monthly', 'quarterly'], true) ? $scheduleRaw : 'bi-weekly';
+            $phoneRaw = trim((string)($data['phone'] ?? ''));
+            $phone = (strtolower($phoneRaw) === 'skip') ? '' : $phoneRaw;
+
+            $passwordMode = strtolower(trim((string)($data['password'] ?? 'auto')));
+            $isAuto = ($passwordMode === 'auto');
+            $pin = str_pad((string)random_int(1000, 9999), 4, '0', STR_PAD_LEFT);
+
+            $user = User::create([
+                'name' => trim((string)($data['name'] ?? 'Staff Member')),
+                'email' => $email,
+                'password' => \Illuminate\Support\Facades\Hash::make($isAuto ? bin2hex(random_bytes(8)) : (string)$data['password']),
+                'phone' => $phone,
+                'address' => '',
+                'two_factor_enabled' => 1,
+                'pin_hash' => \Illuminate\Support\Facades\Hash::make($pin),
+                'is_temp_password' => $isAuto ? 1 : 0,
+                'is_first_login' => $isAuto ? 1 : 0,
+            ]);
+            $user->assignRole('staff');
+
+            StaffDetail::create([
+                'user_id' => $user->id,
+                'staff_id' => $staffId,
+                'position' => $position,
+                'hourly_rate' => $hourlyRate,
+                'hired_at' => now()->toDateString(),
+                'pay_schedule' => $paySchedule,
+                'next_pay_date' => $this->calcNextPayDateSimple($paySchedule),
+                'is_active' => 1,
+                'bonus' => 0,
+                'debt' => 0,
+                'reimbursement' => 0,
+            ]);
+
+            $emailed = false;
+            $shownPin = $pin;
+            if ($isAuto) {
+                try {
+                    app(\App\Http\Controllers\AdminControllers\UserController::class)->generateCredentials($user->id);
+                    $emailed = true;
+                    $shownPin = null;
+                } catch (\Throwable $e) {
+                    Log::warning('Telegram addstaff credential email failed: ' . $e->getMessage());
+                }
+            }
+
+            try { ActivityLog::log('Staff Created (Telegram)', 'Created staff ' . $user->name . ' (' . $staffId . ')'); } catch (\Throwable $e) {}
+
+            $user->load('staffDetail');
+            return ['success' => true, 'user' => $user, 'pin' => $shownPin, 'emailed' => $emailed];
+        } catch (\Throwable $e) {
+            return ['success' => false, 'message' => $e->getMessage()];
+        }
+    }
+
+    private function createClientAccount($data)
+    {
+        try {
+            $email = trim((string)($data['email'] ?? ''));
+            if (User::where('email', $email)->exists()) {
+                return ['success' => false, 'message' => "An account with email '{$email}' already exists."];
+            }
+
+            $passwordMode = strtolower(trim((string)($data['password'] ?? 'auto')));
+            $isAuto = ($passwordMode === 'auto');
+            $pin = str_pad((string)random_int(1000, 9999), 4, '0', STR_PAD_LEFT);
+            $phoneRaw = trim((string)($data['phone'] ?? ''));
+            $addressRaw = trim((string)($data['address'] ?? ''));
+
+            $user = User::create([
+                'name' => trim((string)($data['name'] ?? 'Client')),
+                'email' => $email,
+                'password' => \Illuminate\Support\Facades\Hash::make($isAuto ? bin2hex(random_bytes(8)) : (string)$data['password']),
+                'phone' => (strtolower($phoneRaw) === 'skip') ? '' : $phoneRaw,
+                'address' => (strtolower($addressRaw) === 'skip') ? '' : $addressRaw,
+                'two_factor_enabled' => 1,
+                'pin_hash' => \Illuminate\Support\Facades\Hash::make($pin),
+                'is_temp_password' => $isAuto ? 1 : 0,
+                'is_first_login' => $isAuto ? 1 : 0,
+            ]);
+            $user->assignRole('client');
+
+            $emailed = false;
+            $shownPin = $pin;
+            if ($isAuto) {
+                try {
+                    app(\App\Http\Controllers\AdminControllers\UserController::class)->generateCredentials($user->id);
+                    $emailed = true;
+                    $shownPin = null;
+                } catch (\Throwable $e) {
+                    Log::warning('Telegram addclient credential email failed: ' . $e->getMessage());
+                }
+            }
+
+            try { ActivityLog::log('User Created (Telegram)', 'Created client ' . $user->name . ' (#' . $user->id . ')'); } catch (\Throwable $e) {}
+
+            return ['success' => true, 'user' => $user, 'pin' => $shownPin, 'emailed' => $emailed];
+        } catch (\Throwable $e) {
+            return ['success' => false, 'message' => $e->getMessage()];
         }
     }
 
