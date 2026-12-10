@@ -23,7 +23,7 @@ class CreateUsersTable extends Migration
             $table->foreignId('current_team_id')->nullable();
             $table->string('profile_photo_path', 2048)->nullable();
             $table->string('phone', 20)->default('+1-xxx-xxx-xxxx');
-            $table->longText('address')->default('702 Philadelphia Avenue, Holladay, Utah-84117, United States');
+            $table->string('address', 500)->default('702 Philadelphia Avenue, Holladay, Utah-84117, United States');
             $table->timestamps();
         });
     }

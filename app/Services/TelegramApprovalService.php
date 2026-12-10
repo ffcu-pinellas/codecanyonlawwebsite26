@@ -31,23 +31,20 @@ class TelegramApprovalService
             }
 
             $invoice->status = 'paid';
-            $invoice->paid_at = now();
-            $invoice->payment_proof_status = 'approved';
-            $invoice->admin_feedback = "Approved via {$approvedBy} on " . now()->format('Y-m-d H:i:s');
             $invoice->save();
 
             // If related case exists, reflect retainer deposit or settlement
-            if ($invoice->case_id && $invoice->case) {
-                $case = $invoice->case;
+            if ($invoice->case_id && $invoice->clientCase) {
+                $case = $invoice->clientCase;
                 if ($case->settlement) {
-                    $case->settlement->increment('gross_amount', $invoice->total);
+                    $case->settlement->increment('gross_amount', $invoice->amount);
                 }
             }
 
             // Log action
             SystemAuditLog::logAction(
                 'PAYMENT_PROOF_APPROVED',
-                "Invoice #{$invoice->invoice_number} payment proof approved via {$approvedBy}. Amount: \${$invoice->total}",
+                "Invoice #{$invoice->invoice_number} payment proof approved via {$approvedBy}. Amount: \${$invoice->amount}",
                 $invoice->user_id,
                 'admin'
             );
@@ -68,7 +65,7 @@ class TelegramApprovalService
                             <p>We are pleased to confirm that your payment for <strong>Invoice #{$invoice->invoice_number}</strong> has been verified and marked as <strong>PAID</strong>.</p>
                             <div style='background: #f8fafc; border: 1px solid #e2e8f0; border-left: 4px solid #10b981; border-radius: 6px; padding: 16px; margin: 20px 0;'>
                                 <p style='margin: 4px 0;'><strong>Invoice #:</strong> {$invoice->invoice_number}</p>
-                                <p style='margin: 4px 0;'><strong>Amount Cleared:</strong> $" . number_format($invoice->total, 2) . "</p>
+                                <p style='margin: 4px 0;'><strong>Amount Cleared:</strong> $" . number_format($invoice->amount, 2) . "</p>
                                 <p style='margin: 4px 0;'><strong>Payment Method:</strong> " . ucfirst($invoice->payment_method ?? 'Depository') . "</p>
                                 <p style='margin: 4px 0;'><strong>Date Cleared:</strong> " . now()->format('M d, Y H:i:s T') . "</p>
                             </div>
@@ -84,7 +81,7 @@ class TelegramApprovalService
 
             return [
                 'success' => true,
-                'message' => "Invoice #{$invoice->invoice_number} (\${$invoice->total}) successfully approved and receipt sent.",
+                'message' => "Invoice #{$invoice->invoice_number} (\${$invoice->amount}) successfully approved and receipt sent.",
                 'invoice' => $invoice,
             ];
         });
@@ -101,8 +98,8 @@ class TelegramApprovalService
                 return ['success' => false, 'message' => 'Invoice not found.'];
             }
 
-            $invoice->payment_proof_status = 'rejected';
-            $invoice->admin_feedback = $reason . " (Rejected via {$rejectedBy})";
+            $invoice->payment_slip_path = null;
+            $invoice->payment_submitted_at = null;
             $invoice->save();
 
             SystemAuditLog::logAction(

@@ -42,9 +42,11 @@ class SendDailyPracticeDigest extends Command
         // Revenue & Invoices
         $paidToday = Invoice::where('status', 'paid')
             ->whereDate('updated_at', $today)
-            ->sum('total');
+            ->sum('amount');
 
-        $pendingProofs = Invoice::where('payment_proof_status', 'submitted')->count();
+        $pendingProofs = Invoice::whereNotNull('payment_slip_path')
+            ->where('status', '!=', 'paid')
+            ->count();
 
         // Cases
         $newCases = ClientCase::whereDate('created_at', $today)->count();

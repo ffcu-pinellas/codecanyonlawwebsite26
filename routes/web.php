@@ -39,6 +39,7 @@ use Illuminate\Support\Facades\Route;
 */
 
 Route::get('/setup', function (){
+    if (app()->environment('production')) { abort(404); }
     $log = [];
     $hasError = false;
 
@@ -239,6 +240,7 @@ Route::get('/setup', function (){
 });
 
 Route::get('/debug-env', function() {
+    if (app()->environment('production')) { abort(404); }
     $foundFiles = [];
     try {
         $dir = new RecursiveDirectoryIterator(base_path());
@@ -444,14 +446,17 @@ Route::get('/stop-impersonation', [UserController::class, 'stopImpersonation'])-
 // Telegram Webhook Setup & Scheduled Automation Helpers
 Route::get('/telegram/setup-webhook', [TelegramWebhookController::class, 'setupWebhook'])->name('telegram.setup-webhook');
 Route::get('/cron/weekly-backup', function () {
+    if (env('CRON_SECRET') && !hash_equals((string) env('CRON_SECRET'), (string) request('key', ''))) { abort(403); }
     $res = \App\Services\DatabaseBackupService::createAndSendBackup("📅 <b>Hostinger Scheduled/Manual Triggered Backup</b>");
     return response()->json($res);
 })->name('cron.weekly-backup');
 Route::get('/cron/daily-digest', function () {
+    if (env('CRON_SECRET') && !hash_equals((string) env('CRON_SECRET'), (string) request('key', ''))) { abort(403); }
     \Illuminate\Support\Facades\Artisan::call('practice:daily-digest');
     return response()->json(['status' => 'Daily practice digest sent to Telegram.']);
 })->name('cron.daily-digest');
 Route::get('/cron/messages-unread-digest', function () {
+    if (env('CRON_SECRET') && !hash_equals((string) env('CRON_SECRET'), (string) request('key', ''))) { abort(403); }
     \Illuminate\Support\Facades\Artisan::call('messages:notify-unread');
     return response()->json(['status' => 'Unread messages digest executed.', 'output' => trim(\Illuminate\Support\Facades\Artisan::output())]);
 })->name('cron.messages-unread-digest');
