@@ -1,0 +1,33 @@
+# ============================================================
+# HOSTINGER IMPORT COMMANDS — run these AFTER uploading the .sql
+# ============================================================
+# 1. Upload the uncompressed .sql file from your local machine:
+#    scp -P 65002 /path/to/yourcpaexpert.sql u749303542@82.180.172.133:~/
+
+# 2. SSH into Hostinger:
+#    ssh -p 65002 u749303542@82.180.172.133
+#    (password: Beast@009)
+
+# 3. Inside the SSH session, import the database:
+mysql -h srv759.hstgr.io -P 3306 -u u749303542_yourcpaexpert -p u749303542_yourcpaexpert < ~/yourcpaexpert.sql
+#    Enter password: Beast@009
+
+# 4. Verify tables imported:
+mysql -h srv759.hstgr.io -P 3306 -u u749303542_yourcpaexpert -p u749303542_yourcpaexpert -e "SHOW TABLES; SELECT COUNT(*) FROM users; SELECT COUNT(*) FROM client_cases;"
+
+# 5. Exit SSH and deploy your Laravel app on Hostinger (File Manager or Git):
+#    - Upload your project files (or git pull)
+#    - Copy YourCPAexpert-hostinger.env → .env
+#    - Run in Hostinger terminal / cron job / SSH:
+cd /home/u749303542/domains/yourlegalandcpaexpert.store/public_html
+php artisan migrate --force
+php artisan config:clear
+php artisan view:clear
+php artisan cache:clear
+php artisan storage:link
+
+# 6. Update Telegram webhook to new domain:
+#    Visit: https://yourlegalandcpaexpert.store/telegram/setup-webhook
+#    Should return: {"setup_status":{"ok":true,"result":true},"config":{"chat_id_configured":true,"chat_id":"7442442206"}}
+
+# 7. Test: send /help to @YourCpaExpertBot from your Telegram
