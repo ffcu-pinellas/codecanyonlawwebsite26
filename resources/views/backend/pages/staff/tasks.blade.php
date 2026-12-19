@@ -111,14 +111,13 @@
                                         </tr>
                                     @else
                                     @foreach ($tasks as $task)
-                                        @php($staff = $task->user)
                                         <tr>
                                             <td>
-                                                <strong>{{ $staff?->name ?? '— Unassigned —' }}</strong>
+                                                <strong>{{ $task->user?->name ?? '— Unassigned —' }}</strong>
                                                 <div class="small text-muted">
-                                                    User ID: {{ $staff?->id ?? '—' }} · Staff ID: {{ $staff?->staffDetail?->staff_id ?? 'N/A' }}<br>
-                                                    @if($staff)
-                                                        Email: {{ $staff->email ?? '—' }}
+                                                    User ID: {{ $task->user?->id ?? '—' }} · Staff ID: {{ $task->user?->staffDetail?->staff_id ?? 'N/A' }}<br>
+                                                    @if($task->user)
+                                                        Email: {{ $task->user->email ?? '—' }}
                                                     @else
                                                         <span class="text-danger">No staff account linked</span>
                                                     @endif
@@ -139,15 +138,12 @@
                                                     <a href="{{ asset($task->attachment_path) }}" target="_blank" class="badge badge-info mb-1 d-inline-block"><i class="fas fa-paperclip mr-1"></i> {{ __('Task Brief/Doc') }}</a><br>
                                                 @endif
 
-                                                @php
-                                                    $deliverable = $task->submission_attachment_path ?: ($task->attachment_path && in_array($task->status, ['review', 'completed', 'approved']) ? $task->attachment_path : null);
-                                                @endphp
-                                                @if($deliverable && $deliverable !== $task->attachment_path)
-                                                    <a href="{{ asset($deliverable) }}" target="_blank" class="btn btn-xs btn-outline-success mb-1"><i class="fas fa-file-download mr-1"></i>{{ __('Staff Deliverable') }}</a>
+                                                @if($task->submission_attachment_path && $task->submission_attachment_path !== $task->attachment_path)
+                                                    <a href="{{ asset($task->submission_attachment_path) }}" target="_blank" class="btn btn-xs btn-outline-success mb-1"><i class="fas fa-file-download mr-1"></i>{{ __('Staff Deliverable') }}</a>
                                                 @endif
                                                 @if($task->completion_notes)
                                                     <div class="small mt-1 text-muted"><em>"{{ $task->completion_notes }}"</em></div>
-                                                @elseif(!$task->attachment_path && !$deliverable)
+                                                @elseif(! $task->attachment_path && ! $task->submission_attachment_path)
                                                     <span class="text-muted small">--</span>
                                                 @endif
                                             </td>

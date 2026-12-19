@@ -326,7 +326,7 @@ class AdminStaffController extends Controller
     {
         $request->validate([
             'document_title' => 'required|string|max:255',
-            'document_file' => 'required|file|mimes:pdf,docx,doc,jpeg,png,jpg,zip|max:15360',
+            'document_file' => 'required|file|mimes:pdf,docx,doc,xls,xlsx,csv,jpeg,png,jpg,zip|max:15360',
             'action_required' => 'required|in:none,approve,sign_upload',
             'admin_notes' => 'nullable|string|max:1000',
         ]);

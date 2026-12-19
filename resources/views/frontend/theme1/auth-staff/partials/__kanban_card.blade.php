@@ -1,14 +1,7 @@
-@php
-    $priority = $task->priority ?? 'normal';
-    $pClass = 'badge-normal';
-    if ($priority === 'urgent') $pClass = 'badge-urgent';
-    elseif ($priority === 'high') $pClass = 'badge-high';
-@endphp
-
 <div class="kanban-card" draggable="true" data-task-id="{{ $task->id }}">
     <div class="d-flex justify-content-between align-items-center mb-2">
         <div class="d-flex align-items-center" style="gap: 4px;">
-            <span class="card-priority-badge {{ $pClass }}">{{ ucfirst($priority) }}</span>
+            <span class="card-priority-badge {{ $task->priority === 'urgent' ? 'badge-urgent' : ($task->priority === 'high' ? 'badge-high' : 'badge-normal') }}">{{ ucfirst($task->priority ?? 'normal') }}</span>
             @if($task->attachment_path)
                 <a href="{{ asset($task->attachment_path) }}" target="_blank" class="badge badge-warning text-dark font-weight-bold" style="font-size: 9.5px; padding: 2px 5px;" title="{{ __('Attached document') }}"><i class="fas fa-paperclip"></i> Doc</a>
             @endif

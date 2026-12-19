@@ -15,7 +15,7 @@
     $portalAppTitle = $isStaffPortal ? 'Staff Workspace' : ($isAdminPortal ? 'Admin Portal' : 'Client Portal');
 
     $initMethod = $defaultMethod ?? 'email';
-    $brandLogo = $logoFavicon->logo ?? null;
+    $brandLogo = $logoFavicon?->logo ?? null;
     $brandName = config('app.name', 'Your CPA Expert');
     $hasPasskeys = !empty($user->passkey_credentials) && (is_array($user->passkey_credentials) ? count($user->passkey_credentials) > 0 : !empty(json_decode($user->passkey_credentials, true)));
 @endphp
