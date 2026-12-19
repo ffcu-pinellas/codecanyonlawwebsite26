@@ -582,7 +582,7 @@ class StaffViewController extends Controller
 
         $request->validate([
             'completion_notes' => 'required|string',
-            'attachment' => 'nullable|file|mimes:pdf,docx,doc,jpeg,png,jpg,zip|max:10240',
+            'attachment' => 'nullable|file|mimes:pdf,docx,doc,xls,xlsx,csv,jpeg,png,jpg,zip|max:10240',
         ]);
 
         $updateData = [

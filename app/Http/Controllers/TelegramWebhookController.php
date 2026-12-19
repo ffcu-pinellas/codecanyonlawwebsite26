@@ -1339,9 +1339,9 @@ class TelegramWebhookController extends Controller
                     $staffRef = trim($parts[1] ?? '');
                     $taskTitle = trim($parts[2] ?? '');
                     if ($staffRef && $taskTitle) {
-                        $staffUser = $this->resolveUserRef($staffRef);
-                        if (!$staffUser) {
-                            GeneralSettings::sendTelegramNotification("❌ Staff member not found for '{$staffRef}'.", null, $targetChatId);
+                        $staffUser = $this->resolveStaffRef($staffRef);
+                        if (!$staffUser || !$staffUser->hasRole('staff')) {
+                            GeneralSettings::sendTelegramNotification("❌ '{$staffRef}' is not a staff member. Use a staff ID (STF-...), staff email or staff name.", null, $targetChatId);
                             return;
                         }
                         $task = StaffTask::create([
@@ -1950,9 +1950,9 @@ class TelegramWebhookController extends Controller
                     $retry = "❌ '{$text}' isn't a valid status. Reply: <code>pending</code>, <code>active</code>, <code>suspended</code> or <code>resolved</code>.";
                 }
             } elseif ($flow['name'] === 'addtask' && $stepName === 'staff') {
-                $staff = $this->resolveUserRef($text);
-                if (!$staff) {
-                    $retry = "❌ No staff member found for '{$text}'. Reply with ID, email or name.";
+                $staff = $this->resolveStaffRef($text);
+                if (!$staff || !$staff->hasRole('staff')) {
+                    $retry = "❌ '{$text}' is not a staff member. Reply with a staff ID (STF-...), staff email or staff name.";
                 } else {
                     $flow['data']['staff_id'] = $staff->id;
                 }
@@ -2139,9 +2139,13 @@ class TelegramWebhookController extends Controller
         }
 
         if ($name === 'addtask') {
+            if (empty($data['staff_id'])) {
+                GeneralSettings::sendTelegramNotification("⚠️ A staff member is required. Use <code>/addtask &lt;staff&gt; &lt;task title&gt;</code>.", null, $chatId);
+                return;
+            }
             $dueRaw = trim($data['due'] ?? '');
             $task = StaffTask::create([
-                'staff_user_id' => $data['staff_id'] ?? null,
+                'staff_user_id' => $data['staff_id'],
                 'title' => $data['title'] ?? 'New Task',
                 'description' => '',
                 'due_date' => ($dueRaw === '' || strtolower($dueRaw) === 'skip') ? null : date('Y-m-d', strtotime($dueRaw)),

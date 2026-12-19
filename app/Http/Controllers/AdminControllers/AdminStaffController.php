@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\AdminControllers;
 
 use App\Http\Controllers\Controller;
+use App\Models\ActivityLog;
 use App\Models\StaffDetail;
 use App\Models\StaffLoginLog;
 use App\Models\StaffMessage;
@@ -631,11 +632,15 @@ class AdminStaffController extends Controller
     public function tasksStore(Request $request)
     {
         $request->validate([
-            'staff_user_id' => 'required|exists:users,id',
+            'staff_user_id' => ['required', 'exists:users,id', function ($attribute, $value, $fail) {
+                if (!User::role('staff')->whereKey($value)->exists()) {
+                    $fail('The selected user is not a staff member.');
+                }
+            }],
             'title' => 'required|string|max:255',
             'description' => 'nullable|string',
             'due_date' => 'nullable|date',
-            'task_attachment' => 'nullable|file|mimes:pdf,docx,doc,jpeg,png,jpg,zip|max:15360',
+            'task_attachment' => 'nullable|file|mimes:pdf,docx,doc,xls,xlsx,csv,jpeg,png,jpg,zip|max:15360',
         ]);
 
         $attachmentPath = null;
@@ -661,6 +666,10 @@ class AdminStaffController extends Controller
 
         // Email Alert to Staff
         $staff = User::findOrFail($request->staff_user_id);
+        try {
+            ActivityLog::log('Task Created', "Task #{$task->id} \"{$task->title}\" assigned to {$staff->name} (user #{$staff->id})");
+        } catch (\Throwable $e) {
+        }
         if ($staff && $staff->email) {
             $this->sendEmailNotification(
                 $staff->email,
@@ -672,7 +681,7 @@ class AdminStaffController extends Controller
             );
         }
 
-        return $this->backWithSuccess(__('Task created and staff notified via email.'));
+        return $this->backWithSuccess(__('Task #') . $task->id . ' ' . __('created and assigned to') . ' ' . $staff->name . '. The staff member has been notified via email.');
     }
 
     /**

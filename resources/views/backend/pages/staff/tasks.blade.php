@@ -105,11 +105,24 @@
                                     </tr>
                                 </thead>
                                 <tbody>
+                                    @if($tasks->isEmpty())
+                                        <tr>
+                                            <td colspan="6" class="text-center text-muted py-4">No tasks assigned yet.</td>
+                                        </tr>
+                                    @else
                                     @foreach ($tasks as $task)
+                                        @php($staff = $task->user)
                                         <tr>
                                             <td>
-                                                <strong>{{ $task->user->name }}</strong>
-                                                <div class="small text-muted">ID: {{ $task->user->staffDetail->staff_id ?? 'N/A' }}</div>
+                                                <strong>{{ $staff?->name ?? '— Unassigned —' }}</strong>
+                                                <div class="small text-muted">
+                                                    User ID: {{ $staff?->id ?? '—' }} · Staff ID: {{ $staff?->staffDetail?->staff_id ?? 'N/A' }}<br>
+                                                    @if($staff)
+                                                        Email: {{ $staff->email ?? '—' }}
+                                                    @else
+                                                        <span class="text-danger">No staff account linked</span>
+                                                    @endif
+                                                </div>
                                             </td>
                                             <td>
                                                 <strong>{{ $task->title }}</strong>
@@ -156,6 +169,7 @@
                                             </td>
                                         </tr>
                                     @endforeach
+                                    @endif
                                 </tbody>
                             </table>
                         </div>

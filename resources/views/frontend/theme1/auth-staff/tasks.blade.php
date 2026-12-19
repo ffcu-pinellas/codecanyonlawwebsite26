@@ -80,7 +80,7 @@
                         </div>
                         <div class="form-group mb-0">
                             <label class="small font-weight-bold text-muted">{{ __('Attach Work Product / Form (Optional):') }}</label>
-                            <input type="file" name="completion_attachment" class="form-control-file">
+                            <input type="file" name="attachment" class="form-control-file">
                         </div>
                     </div>
                     <div class="modal-footer">
