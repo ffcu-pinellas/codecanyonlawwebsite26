@@ -3,7 +3,7 @@
 @section('title', config('app.name', 'laravel').' | '.$title)
 
 @section('page-css')
-    @include('backend.pages.settings.page-settings.internal-assets.css.footer-settings-css')
+    @include('backend.pages.settings.page-settings.internal-assets.css.page-settings-css')
 @endsection
 
 @section('content')
