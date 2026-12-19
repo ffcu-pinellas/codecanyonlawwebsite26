@@ -151,6 +151,7 @@ class SendUnreadMessagesDigest extends Command
                 </div>
                 ";
 
+                $html = $this->emailLayout($subject, $html, $user->name);
                 Mail::html($html, function ($msg) use ($user, $subject) {
                     $msg->to($user->email, $user->name)->subject($subject);
                 });
@@ -164,6 +165,47 @@ class SendUnreadMessagesDigest extends Command
         }
 
         $this->info("Completed. Dispatched {$sentCount} digest email(s).");
+    }
+
+    /**
+     * Wrap an email body in the professional header / logo / body / footer layout.
+     *
+     * @return string
+     */
+    private function emailLayout($subject, $bodyHtml, $name = 'Valued Member')
+    {
+        $generalSettings = \App\Models\GeneralSettings::first();
+        $appName = $generalSettings && $generalSettings->site_name ? $generalSettings->site_name : env('APP_NAME', 'Your CPA Expert');
+
+        $companyAddress = env('COMPANY_ADDRESS', '582 Professional Way, Financial District, DC');
+        $companyPhone = env('COMPANY_PHONE', '(216) 230-1837');
+        $companyEmail = env('COMPANY_EMAIL', 'support@yourcpaexpert.com');
+
+        $logoPath = '/upload/settings/logo.png';
+        $companyLogoUrl = null;
+        if (file_exists(public_path($logoPath))) {
+            $companyLogoUrl = rtrim(env('APP_URL', 'https://yourcpaexpert.com'), '/') . '/' . ltrim($logoPath, '/');
+        }
+        $companyLogoHtml = '';
+        if ($companyLogoUrl) {
+            $companyLogoHtml = sprintf(
+                '<img src="%s" alt="%s" style="max-height: 50px; width: auto; object-fit: contain;"><br>',
+                e($companyLogoUrl),
+                e($appName)
+            );
+        }
+
+        $vars = [
+            'subject'        => $subject,
+            'recipientName'  => $name,
+            'appName'        => $appName,
+            'companyAddress' => $companyAddress,
+            'companyPhone'   => $companyPhone,
+            'companyEmail'   => $companyEmail,
+            'companyLogoHtml'=> $companyLogoHtml,
+            'body'           => $bodyHtml,
+        ];
+        return view('emails.layouts.base', $vars)->render();
     }
 }
 

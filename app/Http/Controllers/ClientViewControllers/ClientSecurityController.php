@@ -387,7 +387,8 @@ class ClientSecurityController extends Controller
             </div>
             ";
 
-            \Illuminate\Support\Facades\Mail::html($html, function ($msg) use ($user, $subject) {
+            $htmlContent = $this->renderEmailLayout($subject, $html, $user->name);
+            \Illuminate\Support\Facades\Mail::html($htmlContent, function ($msg) use ($user, $subject) {
                 $msg->to($user->email, $user->name)->subject($subject);
             });
 

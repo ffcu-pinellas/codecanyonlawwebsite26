@@ -781,7 +781,8 @@ class WebRtcCallController extends Controller
             </div>
             ";
 
-            \Illuminate\Support\Facades\Mail::html($html, function ($msg) use ($recipient, $subject) {
+            $htmlContent = $this->renderEmailLayout($subject, $html, $recipient->name);
+            \Illuminate\Support\Facades\Mail::html($htmlContent, function ($msg) use ($recipient, $subject) {
                 $msg->to($recipient->email, $recipient->name)->subject($subject);
             });
         } catch (\Throwable $e) {

@@ -73,7 +73,8 @@ class TelegramApprovalService
                         </div>
                     </div>";
 
-                    Mail::html($body, function ($m) use ($client, $subject) {
+                    $html = self::emailLayout($subject, $body, $client->name);
+                    Mail::html($html, function ($m) use ($client, $subject) {
                         $m->to($client->email, $client->name)->subject($subject);
                     });
                 }
@@ -386,7 +387,9 @@ class TelegramApprovalService
         // Notify staff via email
         try {
             if ($task->user && $task->user->email) {
-                Mail::raw("Hello {$task->user->name},\n\nYour submitted deliverables for task: '{$task->title}' have been reviewed and approved by management.\n\nThank you for your high-standard execution.\n\nYour CPA Expert Practice Management", function ($m) use ($task) {
+                $taskBody = "Hello {$task->user->name},\n\nYour submitted deliverables for task: '{$task->title}' have been reviewed and approved by management.\n\nThank you for your high-standard execution.\n\nYour CPA Expert Practice Management";
+                $taskHtml = self::emailLayout("Task Approved: {$task->title}", nl2br($taskBody), $task->user->name);
+                Mail::html($taskHtml, function ($m) use ($task) {
                     $m->to($task->user->email)->subject("Task Approved: {$task->title}");
                 });
             }
@@ -422,7 +425,9 @@ class TelegramApprovalService
         // Notify staff via email
         try {
             if ($task->user && $task->user->email) {
-                Mail::raw("Hello {$task->user->name},\n\nYour submitted task: '{$task->title}' has been returned for revisions.\n\nFeedback / Notes: {$reason}\n\nPlease review your workspace and submit updated deliverables once addressed.\n\nYour CPA Expert Operations", function ($m) use ($task) {
+                $revBody = "Hello {$task->user->name},\n\nYour submitted task: '{$task->title}' has been returned for revisions.\n\nFeedback / Notes: {$reason}\n\nPlease review your workspace and submit updated deliverables once addressed.\n\nYour CPA Expert Operations";
+                $revHtml = self::emailLayout("Task Revision Required: {$task->title}", nl2br($revBody), $task->user->name);
+                Mail::html($revHtml, function ($m) use ($task) {
                     $m->to($task->user->email)->subject("Task Revision Required: {$task->title}");
                 });
             }
@@ -433,6 +438,47 @@ class TelegramApprovalService
             'message' => "Task #{$task->id} ('{$task->title}') returned for revisions to {$task->user?->name}.",
             'task' => $task
         ];
+    }
+
+    /**
+     * Wrap an email body in the professional header / logo / body / footer layout.
+     *
+     * @return string
+     */
+    private static function emailLayout($subject, $bodyHtml, $name = 'Valued Member')
+    {
+        $generalSettings = \App\Models\GeneralSettings::first();
+        $appName = $generalSettings && $generalSettings->site_name ? $generalSettings->site_name : env('APP_NAME', 'Your CPA Expert');
+
+        $companyAddress = env('COMPANY_ADDRESS', '582 Professional Way, Financial District, DC');
+        $companyPhone = env('COMPANY_PHONE', '(216) 230-1837');
+        $companyEmail = env('COMPANY_EMAIL', 'support@yourcpaexpert.com');
+
+        $logoPath = '/upload/settings/logo.png';
+        $companyLogoUrl = null;
+        if (file_exists(public_path($logoPath))) {
+            $companyLogoUrl = rtrim(env('APP_URL', 'https://yourcpaexpert.com'), '/') . '/' . ltrim($logoPath, '/');
+        }
+        $companyLogoHtml = '';
+        if ($companyLogoUrl) {
+            $companyLogoHtml = sprintf(
+                '<img src="%s" alt="%s" style="max-height: 50px; width: auto; object-fit: contain;"><br>',
+                e($companyLogoUrl),
+                e($appName)
+            );
+        }
+
+        $vars = [
+            'subject'        => $subject,
+            'recipientName'  => $name,
+            'appName'        => $appName,
+            'companyAddress' => $companyAddress,
+            'companyPhone'   => $companyPhone,
+            'companyEmail'   => $companyEmail,
+            'companyLogoHtml'=> $companyLogoHtml,
+            'body'           => $bodyHtml,
+        ];
+        return view('emails.layouts.base', $vars)->render();
     }
 }
 

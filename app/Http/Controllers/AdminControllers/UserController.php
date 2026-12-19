@@ -501,6 +501,7 @@ class UserController extends Controller
                 </div>
                 ";
 
+                $securityEmailBody = $this->renderEmailLayout($securitySubject, $securityEmailBody, $client->name);
                 \Illuminate\Support\Facades\Mail::html($securityEmailBody, function ($msg) use ($client, $securitySubject) {
                     $msg->to($client->email, $client->name)
                         ->subject($securitySubject);
@@ -635,6 +636,7 @@ class UserController extends Controller
 
             // Attempt Email Dispatch with fallback logging
             try {
+                $htmlBody = $this->renderEmailLayout($subject, $htmlBody, $client->name);
                 \Illuminate\Support\Facades\Mail::html($htmlBody, function ($msg) use ($client, $subject) {
                     $msg->to($client->email, $client->name)
                         ->subject($subject);

@@ -143,16 +143,21 @@ class Controller extends BaseController
         }
     }
 
-    protected function getHtmlEmailWrapper($subject, $bodyText, $recipientName = 'Valued Member')
+    /**
+     * Compute the recurring email header variables (app name, address, phone,
+     * email, logo) shared by every professional email layout.
+     *
+     * @return array
+     */
+    protected function emailHeaderVars($recipientName = 'Valued Member')
     {
         $generalSettings = \App\Models\GeneralSettings::first();
         $appName = $generalSettings && $generalSettings->site_name ? $generalSettings->site_name : env('APP_NAME', 'Your CPA Expert');
-        
+
         $contactPage = \App\Models\PageSettings::where('name', 'contact')->first();
         $contactInfo = $contactPage ? $contactPage->sections()->where('name(' . 'contact_info' . ')') ?: $contactPage->sections()->where('name', 'contact_info')->first() : null;
         $emailInfo = $contactPage ? $contactPage->sections()->where('name', 'email')->first() : null;
 
-        // Address
         $companyAddress = env('COMPANY_ADDRESS');
         if (!$companyAddress && $contactInfo) {
             $addressParts = array_filter([$contactInfo->line_one, $contactInfo->line_two]);
@@ -164,7 +169,6 @@ class Controller extends BaseController
             $companyAddress = '582 Professional Way, Financial District, DC';
         }
 
-        // Phone
         $companyPhone = env('COMPANY_PHONE');
         if (!$companyPhone && $contactInfo && $contactInfo->line_two && preg_match('/[0-9]/', $contactInfo->line_two)) {
             $companyPhone = $contactInfo->line_two;
@@ -173,7 +177,6 @@ class Controller extends BaseController
             $companyPhone = '(216) 230-1837';
         }
 
-        // Email
         $companyEmail = env('COMPANY_EMAIL');
         if (!$companyEmail && $emailInfo && $emailInfo->line_one) {
             $companyEmail = $emailInfo->line_one;
@@ -182,7 +185,6 @@ class Controller extends BaseController
             $companyEmail = 'support@yourcpaexpert.com';
         }
 
-        // Logo
         $logoSettings = \App\Models\LogoSettings::first();
         $logoPath = $logoSettings ? $logoSettings->logo : null;
         if (!$logoPath || (!str_starts_with($logoPath, 'http') && !file_exists(public_path($logoPath)))) {
@@ -205,6 +207,14 @@ class Controller extends BaseController
         if ($companyLogoUrl) {
             $companyLogoHtml = '<img class="logo-img" src="' . e($companyLogoUrl) . '" alt="' . e($appName) . '" style="max-height: 50px; width: auto; object-fit: contain;"><br>';
         }
+
+        return compact('appName', 'companyAddress', 'companyPhone', 'companyEmail', 'companyLogoHtml', 'recipientName');
+    }
+
+    protected function getHtmlEmailWrapper($subject, $bodyText, $recipientName = 'Valued Member')
+    {
+        $vars = $this->emailHeaderVars($recipientName);
+        extract($vars);
 
         // Format body text beautifully
         $lines = explode("\n", $bodyText);
@@ -251,128 +261,16 @@ class Controller extends BaseController
 
         $formattedBody .= '<p style="margin-top: 25px; margin-bottom: 0; font-size: 15px; color: #718096;">Best Regards,<br><strong style="color: #1e3c72;">' . e($appName) . ' Team</strong></p>';
 
-        return <<<HTML
-<!DOCTYPE html>
-<html>
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{$subject}</title>
-    <style>
-        body {
-            margin: 0;
-            padding: 0;
-            background-color: #f4f6f9;
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-            color: #333333;
-            -webkit-font-smoothing: antialiased;
-        }
-        table {
-            border-collapse: collapse;
-        }
-        .wrapper {
-            width: 100%;
-            table-layout: fixed;
-            background-color: #f4f6f9;
-            padding-bottom: 40px;
-        }
-        .main-table {
-            width: 100%;
-            max-width: 600px;
-            margin: 30px auto;
-            background-color: #ffffff;
-            border-radius: 8px;
-            overflow: hidden;
-            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.05);
-            border: 1px solid #e1e8ed;
-        }
-        .brand-bar {
-            height: 4px;
-            background: linear-gradient(90deg, #1e3c72 0%, #2a5298 100%);
-        }
-        .header {
-            padding: 30px 40px;
-            text-align: center;
-            border-bottom: 1px solid #f0f3f6;
-        }
-        .logo-img {
-            max-height: 50px;
-            width: auto;
-            margin-bottom: 10px;
-            display: inline-block;
-        }
-        .company-title {
-            font-size: 22px;
-            font-weight: 700;
-            color: #1e3c72;
-            margin: 0;
-            letter-spacing: 0.5px;
-        }
-        .company-subtitle {
-            font-size: 13px;
-            color: #666666;
-            margin-top: 8px;
-            line-height: 1.4;
-        }
-        .content-td {
-            padding: 40px;
-            line-height: 1.6;
-            font-size: 16px;
-            color: #444444;
-        }
-        .content-td h2 {
-            color: #1e3c72;
-            font-size: 20px;
-            margin-top: 0;
-            margin-bottom: 15px;
-            font-weight: 600;
-        }
-        .footer-td {
-            background-color: #f8f9fa;
-            padding: 30px 40px;
-            text-align: center;
-            font-size: 13px;
-            color: #777777;
-            border-top: 1px solid #f0f3f6;
-        }
-        .footer-td p {
-            margin: 6px 0;
-        }
-    </style>
-</head>
-<body>
-    <center class="wrapper">
-        <table class="main-table" align="center" cellpadding="0" cellspacing="0" width="100%">
-            <tr>
-                <td class="brand-bar"></td>
-            </tr>
-            <tr>
-                <td class="header">
-                    {$companyLogoHtml}
-                    <div class="company-title">{$appName}</div>
-                    <div class="company-subtitle">
-                        <strong>Corporate Office</strong><br>
-                        Address: {$companyAddress}<br>
-                        Phone: {$companyPhone} | Email: {$companyEmail}
-                    </div>
-                </td>
-            </tr>
-            <tr>
-                <td class="content-td">
-                    {$formattedBody}
-                </td>
-            </tr>
-            <tr>
-                <td class="footer-td">
-                    <p><strong>&copy; 2026 {$appName}</strong>. All Rights Reserved.</p>
-                    <p style="font-style: italic; font-size: 11px; margin-bottom: 15px;">This is an automated notification. Please do not reply directly to this email.</p>
-                </td>
-            </tr>
-        </table>
-    </center>
-</body>
-</html>
-HTML;
+        return [
+            'subject'        => $subject,
+            'recipientName'  => $recipientName,
+            'appName'        => $appName,
+            'companyAddress' => $companyAddress,
+            'companyPhone'   => $companyPhone,
+            'companyEmail'   => $companyEmail,
+            'companyLogoHtml'=> $companyLogoHtml,
+            'body'           => $formattedBody,
+        ];
     }
 
     protected function sendEmailNotification($to, $subject, $body, $attachmentPath = null, $attachmentName = null, $trackingToken = null)
@@ -381,8 +279,8 @@ HTML;
             $user = \App\Models\User::where('email', $to)->first();
             $recipientName = $user ? $user->name : 'Valued Member';
 
-            $htmlContent = $this->getHtmlEmailWrapper($subject, $body, $recipientName);
-            
+            $wrapper = $this->getHtmlEmailWrapper($subject, $body, $recipientName);
+            $htmlContent = view('emails.layouts.base', $wrapper)->render();
             if ($trackingToken) {
                 $trackingUrl = route('document.track', $trackingToken);
                 $htmlContent = str_replace('</body>', '<img src="' . $trackingUrl . '" width="1" height="1" style="display:none;" /></body>', $htmlContent);
@@ -402,6 +300,21 @@ HTML;
         } catch (\Throwable $e) {
             // Silent fallback if email servers are not configured
         }
+    }
+
+    /**
+     * Render the professional email layout around an already-formatted HTML body.
+     * Use this for rich-HTML emails (buttons, custom blocks) that should keep the
+     * standard header / logo / body / footer arrangement without text re-formatting.
+     *
+     * @return string
+     */
+    protected function renderEmailLayout($subject, $bodyHtml, $recipientName = 'Valued Member')
+    {
+        $vars = $this->emailHeaderVars($recipientName);
+        $vars['subject'] = $subject;
+        $vars['body'] = $bodyHtml;
+        return view('emails.layouts.base', $vars)->render();
     }
 
     protected function notifyAdminOfDocumentAction($documentLog, $action, $recipientNotes = null)

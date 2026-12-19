@@ -2458,9 +2458,7 @@ class TelegramWebhookController extends Controller
                 . "Dashboard Link : " . route('client.invoices.show', $invoice->id) . "\n\n"
                 . "If you have any questions or require modifications, please contact our billing support office.";
 
-            \Illuminate\Support\Facades\Mail::raw($bodyText, function ($m) use ($client, $subject) {
-                $m->to($client->email)->subject($subject);
-            });
+            $this->sendEmailNotification($client->email, $subject, $bodyText);
             try { ActivityLog::log('Invoice Email Sent (Telegram)', 'Sent invoice statement ' . $invoice->invoice_number . ' to client ' . $client->name); } catch (\Throwable $e) {}
             return true;
         } catch (\Throwable $e) {
