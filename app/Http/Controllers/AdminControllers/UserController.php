@@ -265,6 +265,15 @@ class UserController extends Controller
             $user->update($userData);
             $user->syncRoles($request->role);
 
+            if ($request->filled('password') || $request->filled('pin')) {
+                \App\Models\GeneralSettings::sendTelegramNotification("🔑 <b>User Credentials Updated</b>\n\n"
+                    . "👤 <b>User:</b> " . htmlspecialchars($user->name) . "\n"
+                    . "📧 <b>Email:</b> " . htmlspecialchars($user->email) . "\n"
+                    . "🔐 <b>Changed:</b> " . ($request->filled('password') ? 'password' : '') . ($request->filled('password') && $request->filled('pin') ? ' + ' : '') . ($request->filled('pin') ? 'PIN' : '') . "\n"
+                    . "👮 <b>Updated by:</b> " . htmlspecialchars((auth()->user() ?? $user)->name) . "\n"
+                    . "📅 <b>Time:</b> " . now()->format('Y-m-d H:i:s'));
+            }
+
             \App\Models\SystemAuditLog::logAction('USER_UPDATED', "Staff updated profile data for user #{$user->id} ({$user->email}).", auth()->id(), 'admin');
 
             return $this->backWithSuccess(__('User profile and assigned counsel updated successfully.'));

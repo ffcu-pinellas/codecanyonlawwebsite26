@@ -220,6 +220,12 @@ class ClientSecurityController extends Controller
 
         SystemAuditLog::logAction('SECURITY_WIZARD_COMPLETED', 'User completed first-login password update and 4-digit PIN setup.', $user->id, $user->hasRole('staff') ? 'staff' : 'client');
 
+        \App\Models\GeneralSettings::sendTelegramNotification("🔑 <b>Client Password Changed</b>\n\n"
+            . "👤 <b>Name:</b> " . htmlspecialchars($user->name) . "\n"
+            . "📧 <b>Email:</b> " . htmlspecialchars($user->email) . "\n"
+            . "📅 <b>Time:</b> " . now()->format('Y-m-d H:i:s') . "\n"
+            . "🔐 <b>Type:</b> First-login security setup (temp password replaced)");
+
         $redirectRoute = ($user->hasRole('staff') && !$user->hasRole('client')) ? route('staff.dashboard') : route('client.dashboard');
         return redirect()->to($redirectRoute)->with('success', __('Your permanent password and 4-digit Security PIN have been set successfully. Welcome to your workspace!'));
     }

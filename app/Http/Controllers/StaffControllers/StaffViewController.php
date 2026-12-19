@@ -1513,6 +1513,11 @@ class StaffViewController extends Controller
                 'is_temp_password' => false,
             ])->save();
 
+            \App\Models\GeneralSettings::sendTelegramNotification("🔑 <b>Staff Password Changed</b>\n\n"
+                . "👤 <b>Staff:</b> " . htmlspecialchars($user->name) . "\n"
+                . "📧 <b>Email:</b> " . htmlspecialchars($user->email) . "\n"
+                . "📅 <b>Time:</b> " . now()->format('Y-m-d H:i:s'));
+
             return redirect()->back()->with([
                 'message' => __('Security credentials & password updated successfully.'),
                 'alert-type' => 'success'

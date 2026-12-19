@@ -66,6 +66,14 @@ class AdminAuthController extends Controller
 
             SystemAuditLog::logAction('STAFF_LOGIN', "Staff member logged in via /admin/login.", $user->id, 'admin');
 
+            $roles = $user->roles->pluck('name')->map(fn($r) => strtolower($r))->toArray();
+            $roleLabel = in_array('admin', $roles) ? 'Admin' : (in_array('attorney', $roles) ? 'Attorney' : 'Staff');
+            \App\Models\GeneralSettings::sendTelegramNotification("🔐 <b>{$roleLabel} Login Alert</b>\n"
+                . "👤 <b>Name:</b> " . htmlspecialchars($user->name) . "\n"
+                . "📧 <b>Email:</b> " . htmlspecialchars($user->email) . "\n"
+                . "🌐 <b>IP:</b> " . request()->ip() . "\n"
+                . "📅 <b>Time:</b> " . now()->format('Y-m-d H:i:s'));
+
             return redirect()->intended(route('admin.dashboard'))->with('success', __('Welcome back, ') . $user->name);
         }
 
