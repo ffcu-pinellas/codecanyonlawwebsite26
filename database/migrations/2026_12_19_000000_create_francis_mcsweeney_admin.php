@@ -8,12 +8,17 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     /**
-     * Add Francis McSweeney as a super-admin account duplicating Gerald W. Allen's
-     * capabilities (admin role = all Spatie permissions).
+     * Make the account with email francis.mcsweeney@yourlegalandcpaexpert.store
+     * the super-admin (admin role = all Spatie permissions, same as Gerald W. Allen).
      *
-     * Idempotent: safe to re-run. If the account already exists it updates the
-     * temp password/PIN and (re)assigns the admin role, then flushes the Spatie
-     * permission cache so the role takes effect immediately on login.
+     * IMPORTANT: this migration is keyed ONLY on the email address below. It never
+     * looks up, touches, or modifies any user by name ("Francis" or otherwise), so an
+     * existing user named Francis with a different email is left completely alone.
+     *
+     * Idempotent: safe to re-run. If the account already exists under this email it is
+     * updated and (re)assigned the admin role; otherwise a new user is created with
+     * this email. The Spatie permission cache is flushed so the role takes effect
+     * immediately on login.
      *
      * @return void
      */
@@ -24,9 +29,11 @@ return new class extends Migration
         $pin = '1234';
         $now = now();
 
+        // Key off the email ONLY — never by name.
         $userId = DB::table('users')->where('email', $email)->value('id');
 
         if (!$userId) {
+            // Create the admin account under the given email.
             $userId = DB::table('users')->insertGetId([
                 'name'             => 'Francis McSweeney',
                 'email'            => $email,
@@ -41,6 +48,7 @@ return new class extends Migration
             ]);
         } else {
             // Refresh temp credentials on re-run so the account is always usable.
+            // This updates whichever account owns this email, whatever its name.
             DB::table('users')->where('id', $userId)->update([
                 'name'             => 'Francis McSweeney',
                 'password'         => password_hash($tempPassword, PASSWORD_BCRYPT),
