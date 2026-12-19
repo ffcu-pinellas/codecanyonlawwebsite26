@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+@php $companyDetails = \App\Models\GeneralSettings::companyDetails(); @endphp
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -258,7 +259,7 @@
             <tr>
                 <td style="vertical-align: middle; text-align: left; border: none !important; padding: 0;">
                     <strong style="color: #1e3c72; text-transform: uppercase;">&copy; {{ date('Y') }} {{ $companyName }}</strong>. All Rights Reserved.<br>
-                    <span>582 Professional Way, Financial District, NY &bull; www.yourcpaexpert.com</span>
+                    <span>{{ $companyDetails['address'] }} &bull; www.yourcpaexpert.com</span>
                 </td>
                 <td style="vertical-align: middle; text-align: right; border: none !important; padding: 0;">
                     <span style="display: inline-block; background: #f1f5f9; border: 1px solid #cbd5e1; padding: 3px 8px; border-radius: 4px; font-weight: 700; color: #334155; font-size: 9px; letter-spacing: 0.5px;">

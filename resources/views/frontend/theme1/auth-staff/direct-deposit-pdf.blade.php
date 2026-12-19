@@ -2,39 +2,10 @@
     $generalSettings = \App\Models\GeneralSettings::first();
     $companyName = $generalSettings && $generalSettings->site_name ? $generalSettings->site_name : env('APP_NAME', 'Your CPA Expert');
 
-    $contactPage = \App\Models\PageSettings::where('name', 'contact')->first();
-    $contactInfo = $contactPage ? $contactPage->sections()->where('name', 'contact_info')->first() : null;
-    $emailInfo = $contactPage ? $contactPage->sections()->where('name', 'email')->first() : null;
-
-    // Address
-    $companyAddress = env('COMPANY_ADDRESS');
-    if (!$companyAddress && $contactInfo) {
-        $addressParts = array_filter([$contactInfo->line_one, $contactInfo->line_two]);
-        if (!empty($addressParts)) {
-            $companyAddress = implode(', ', $addressParts);
-        }
-    }
-    if (!$companyAddress) {
-        $companyAddress = '582 Professional Way, Financial District, DC';
-    }
-
-    // Phone
-    $companyPhone = env('COMPANY_PHONE');
-    if (!$companyPhone && $contactInfo && $contactInfo->line_two && preg_match('/[0-9]/', $contactInfo->line_two)) {
-        $companyPhone = $contactInfo->line_two;
-    }
-    if (!$companyPhone) {
-        $companyPhone = '(216) 230-1837';
-    }
-
-    // Email
-    $companyEmail = env('COMPANY_EMAIL');
-    if (!$companyEmail && $emailInfo && $emailInfo->line_one) {
-        $companyEmail = $emailInfo->line_one;
-    }
-    if (!$companyEmail) {
-        $companyEmail = 'support@yourcpaexpert.com';
-    }
+    $companyDetails = \App\Models\GeneralSettings::companyDetails();
+    $companyAddress = $companyDetails['address'];
+    $companyPhone = $companyDetails['phone'];
+    $companyEmail = $companyDetails['email'];
 
     // Logo
     $logoSettings = \App\Models\LogoSettings::first();

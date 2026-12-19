@@ -182,13 +182,7 @@ class AdminDocumentTemplateController extends Controller
             $companySettings = \App\Models\GeneralSettings::first();
             $companyName = $companySettings && $companySettings->site_name ? $companySettings->site_name : config('app.name', 'Your CPA Expert');
 
-            $contactPage = \App\Models\PageSettings::where('name', 'contact')->first();
-            $contactInfo = $contactPage ? $contactPage->sections()->where('name', 'contact_info')->first() : null;
-            $emailInfo = $contactPage ? $contactPage->sections()->where('name', 'email')->first() : null;
-            
-            $companyAddress = env('COMPANY_ADDRESS') ?: ($contactInfo ? implode(', ', array_filter([$contactInfo->line_one, $contactInfo->line_two])) : '582 Professional Way, Financial District, DC');
-            $companyPhone = env('COMPANY_PHONE') ?: ($contactInfo && $contactInfo->line_two && preg_match('/[0-9]/', $contactInfo->line_two) ? $contactInfo->line_two : '(216) 230-1837');
-            $companyEmail = env('COMPANY_EMAIL') ?: ($emailInfo ? $emailInfo->line_one : 'support@yourcpaexpert.com');
+            $companyDetails = \App\Models\GeneralSettings::companyDetails();
 
             $selectedUser = null;
             if ($request->filled('user_id')) {
@@ -282,9 +276,9 @@ class AdminDocumentTemplateController extends Controller
                 'selectedUser' => $selectedUser,
                 'recipientEmail' => $selectedUser ? $selectedUser->email : '',
                 'companyName' => $companyName,
-                'companyAddress' => $companyAddress,
-                'companyPhone' => $companyPhone,
-                'companyEmail' => $companyEmail,
+                'companyAddress' => $companyDetails['address'],
+                'companyPhone' => $companyDetails['phone'],
+                'companyEmail' => $companyDetails['email'],
                 'emailSubject' => $emailSubject,
                 'emailBody' => $emailBody,
             ]);

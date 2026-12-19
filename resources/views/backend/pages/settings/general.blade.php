@@ -83,7 +83,7 @@
                                 <label class="small text-light">{{__('Primary Support & Practice Email')}}:</label>
                                 <div class="input-group">
                                     <div class="input-group-prepend"><span class="input-group-text bg-secondary border-0"><i class="fas fa-envelope"></i></span></div>
-                                    <input type="email" name="company_email" class="form-control" placeholder="support@yourcpaexpert.com" value="{{$generalSetting ? $generalSetting->company_email : env('COMPANY_EMAIL')}}">
+                                    <input type="email" name="company_email" class="form-control" placeholder="support@yourlegalandcpaexpert.store" value="{{$generalSetting ? $generalSetting->company_email : env('COMPANY_EMAIL')}}">
                                 </div>
                             </div>
 

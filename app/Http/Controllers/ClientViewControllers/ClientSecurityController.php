@@ -374,23 +374,12 @@ class ClientSecurityController extends Controller
             $subject = "🔒 {$otp} is your {$companyName} Client Verification Code";
 
             $html = "
-            <div style='background: #0b0e14; color: #f1f5f9; font-family: -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica, Arial, sans-serif; padding: 30px; border-radius: 12px; max-width: 540px; margin: 0 auto; border: 1px solid #28303f;'>
-                <div style='text-align: center; margin-bottom: 24px;'>
-                    <h2 style='color: #fecc56; margin: 0 0 6px 0; font-size: 24px;'>{$companyName}</h2>
-                    <p style='color: #94a3b8; font-size: 13px; margin: 0;'>High-Security Client Verification Desk</p>
+                <p style='font-size: 14px; color: #cbd5e1; margin-top: 0; margin-bottom: 10px;'>Hello <strong>{$user->name}</strong>,</p>
+                <p style='font-size: 13px; color: #94a3b8; margin-bottom: 20px;'>Use the one-time verification code below to authorize your secure client portal session:</p>
+                <div style='background: #0a0c10; border: 2px dashed #fecc56; border-radius: 8px; padding: 16px; margin: 20px 0; text-align: center;'>
+                    <span style='font-size: 32px; font-weight: 800; letter-spacing: 8px; color: #fecc56;'>{$otp}</span>
                 </div>
-                <div style='background: #161a23; padding: 24px; border-radius: 8px; border: 1px solid #28303f; text-align: center;'>
-                    <p style='font-size: 14px; color: #cbd5e1; margin-top: 0;'>Hello <strong>{$user->name}</strong>,</p>
-                    <p style='font-size: 13px; color: #94a3b8;'>Use the one-time verification code below to authorize your secure client portal session:</p>
-                    <div style='background: #0a0c10; border: 2px dashed #fecc56; border-radius: 8px; padding: 16px; margin: 20px 0;'>
-                        <span style='font-size: 32px; font-weight: 800; letter-spacing: 8px; color: #fecc56;'>{$otp}</span>
-                    </div>
-                    <p style='font-size: 12px; color: #94a3b8; margin-bottom: 0;'>This code expires in <strong>15 minutes</strong>. If you did not attempt to sign in, please contact your assigned attorney immediately.</p>
-                </div>
-                <div style='text-align: center; margin-top: 20px; font-size: 11px; color: #64748b;'>
-                    &copy; " . date('Y') . " {$companyName}. End-to-End Cryptographic Security.
-                </div>
-            </div>
+                <p style='font-size: 12px; color: #94a3b8; margin-bottom: 0;'>This code expires in <strong>15 minutes</strong>. If you did not attempt to sign in, please contact your assigned attorney immediately.</p>
             ";
 
             $htmlContent = $this->renderEmailLayout($subject, $html, $user->name);

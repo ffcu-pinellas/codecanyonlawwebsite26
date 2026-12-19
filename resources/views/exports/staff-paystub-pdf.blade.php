@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html>
+@php $companyEmail = \App\Models\GeneralSettings::companyDetails()['email']; @endphp
 <head>
     <meta charset="utf-8">
     <title>Earnings Statement - {{ $user->name }}</title>
@@ -106,7 +107,7 @@
                 <div class="company-name">{{ $companyName }}</div>
                 <div style="font-size: 10px; color: #64748b; margin-top: 4px;">
                     582 Professional Way, Financial District, DC<br>
-                    Phone: (216) 230-1837 &bull; support@yourcpaexpert.com
+                    Phone: (216) 230-1837 &bull; {{ $companyEmail ?? 'support@yourlegalandcpaexpert.store' }}
                 </div>
             </td>
             <td style="width: 45%; vertical-align: top;">

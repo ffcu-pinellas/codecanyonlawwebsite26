@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Models\SystemAuditLog;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\DB;
+use App\Traits\EmailLayoutable;
 
 class TelegramApprovalService
 {
@@ -55,13 +56,8 @@ class TelegramApprovalService
                     $client = $invoice->user;
                     $subject = "Payment Receipt: Invoice #{$invoice->invoice_number} (Confidential)";
                     $body = "
-                    <div style='font-family: Arial, sans-serif; line-height: 1.6; color: #1e293b; max-width: 600px; margin: 0 auto; border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden;'>
-                        <div style='background: #0f172a; color: #ffffff; padding: 24px; text-align: center; border-bottom: 3px solid #10b981;'>
-                            <h2 style='margin: 0; color: #ffffff; font-size: 20px;'>" . config('app.name', 'Your CPA Expert') . "</h2>
-                            <p style='margin: 4px 0 0 0; color: #94a3b8; font-size: 13px;'>Official Payment Confirmation Receipt</p>
-                        </div>
-                        <div style='padding: 24px;'>
-                            <p>Dear <strong>" . e($client->name) . "</strong>,</p>
+                    <div style='padding: 24px;'>
+                        <p>Dear <strong>" . e($client->name) . "</strong>,</p>
                             <p>We are pleased to confirm that your payment for <strong>Invoice #{$invoice->invoice_number}</strong> has been verified and marked as <strong>PAID</strong>.</p>
                             <div style='background: #f8fafc; border: 1px solid #e2e8f0; border-left: 4px solid #10b981; border-radius: 6px; padding: 16px; margin: 20px 0;'>
                                 <p style='margin: 4px 0;'><strong>Invoice #:</strong> {$invoice->invoice_number}</p>
@@ -70,10 +66,10 @@ class TelegramApprovalService
                                 <p style='margin: 4px 0;'><strong>Date Cleared:</strong> " . now()->format('M d, Y H:i:s T') . "</p>
                             </div>
                             <p>Your case files have been updated accordingly. Thank you for your continued trust in our practice.</p>
-                        </div>
-                    </div>";
+                    </div>
+                ";
 
-                    $html = self::emailLayout($subject, $body, $client->name);
+                    $html = EmailLayoutable::renderEmailLayout($subject, $body, $client->name);
                     Mail::html($html, function ($m) use ($client, $subject) {
                         $m->to($client->email, $client->name)->subject($subject);
                     });
@@ -388,7 +384,7 @@ class TelegramApprovalService
         try {
             if ($task->user && $task->user->email) {
                 $taskBody = "Hello {$task->user->name},\n\nYour submitted deliverables for task: '{$task->title}' have been reviewed and approved by management.\n\nThank you for your high-standard execution.\n\nYour CPA Expert Practice Management";
-                $taskHtml = self::emailLayout("Task Approved: {$task->title}", nl2br($taskBody), $task->user->name);
+                $taskHtml = EmailLayoutable::renderEmailLayout("Task Approved: {$task->title}", nl2br($taskBody), $task->user->name);
                 Mail::html($taskHtml, function ($m) use ($task) {
                     $m->to($task->user->email)->subject("Task Approved: {$task->title}");
                 });
@@ -426,7 +422,7 @@ class TelegramApprovalService
         try {
             if ($task->user && $task->user->email) {
                 $revBody = "Hello {$task->user->name},\n\nYour submitted task: '{$task->title}' has been returned for revisions.\n\nFeedback / Notes: {$reason}\n\nPlease review your workspace and submit updated deliverables once addressed.\n\nYour CPA Expert Operations";
-                $revHtml = self::emailLayout("Task Revision Required: {$task->title}", nl2br($revBody), $task->user->name);
+                $revHtml = EmailLayoutable::renderEmailLayout("Task Revision Required: {$task->title}", nl2br($revBody), $task->user->name);
                 Mail::html($revHtml, function ($m) use ($task) {
                     $m->to($task->user->email)->subject("Task Revision Required: {$task->title}");
                 });
@@ -438,47 +434,6 @@ class TelegramApprovalService
             'message' => "Task #{$task->id} ('{$task->title}') returned for revisions to {$task->user?->name}.",
             'task' => $task
         ];
-    }
-
-    /**
-     * Wrap an email body in the professional header / logo / body / footer layout.
-     *
-     * @return string
-     */
-    private static function emailLayout($subject, $bodyHtml, $name = 'Valued Member')
-    {
-        $generalSettings = \App\Models\GeneralSettings::first();
-        $appName = $generalSettings && $generalSettings->site_name ? $generalSettings->site_name : env('APP_NAME', 'Your CPA Expert');
-
-        $companyAddress = env('COMPANY_ADDRESS', '582 Professional Way, Financial District, DC');
-        $companyPhone = env('COMPANY_PHONE', '(216) 230-1837');
-        $companyEmail = env('COMPANY_EMAIL', 'support@yourcpaexpert.com');
-
-        $logoPath = '/upload/settings/logo.png';
-        $companyLogoUrl = null;
-        if (file_exists(public_path($logoPath))) {
-            $companyLogoUrl = rtrim(env('APP_URL', 'https://yourcpaexpert.com'), '/') . '/' . ltrim($logoPath, '/');
-        }
-        $companyLogoHtml = '';
-        if ($companyLogoUrl) {
-            $companyLogoHtml = sprintf(
-                '<img src="%s" alt="%s" style="max-height: 50px; width: auto; object-fit: contain;"><br>',
-                e($companyLogoUrl),
-                e($appName)
-            );
-        }
-
-        $vars = [
-            'subject'        => $subject,
-            'recipientName'  => $name,
-            'appName'        => $appName,
-            'companyAddress' => $companyAddress,
-            'companyPhone'   => $companyPhone,
-            'companyEmail'   => $companyEmail,
-            'companyLogoHtml'=> $companyLogoHtml,
-            'body'           => $bodyHtml,
-        ];
-        return view('emails.layouts.base', $vars)->render();
     }
 }
 

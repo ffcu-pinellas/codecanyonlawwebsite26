@@ -455,17 +455,11 @@ class UserController extends Controller
 
             // Dispatch Security Alert Email to Client
             try {
-                $siteName = config('app.name', 'Your CPA Expert');
                 $loginUrl = route('login');
                 $clientRef = sprintf('#CLI-%05d', $client->id);
                 $securitySubject = "Security Notification: Account Protection & Access Reset (Ref: {$clientRef})";
 
                 $securityEmailBody = "
-                <div style='font-family: Arial, sans-serif; line-height: 1.6; color: #1e293b; max-width: 600px; margin: 0 auto; border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden;'>
-                    <div style='background: #0f172a; color: #ffffff; padding: 24px; text-align: center; border-bottom: 3px solid #f59e0b;'>
-                        <h2 style='margin: 0; color: #ffffff; font-size: 20px;'>{$siteName}</h2>
-                        <p style='margin: 4px 0 0 0; color: #94a3b8; font-size: 13px;'>Confidential Legal & CPA Security Alert</p>
-                    </div>
                     <div style='padding: 24px;'>
                         <p style='font-size: 15px; margin-top: 0;'>Dear <strong>" . e($client->name) . "</strong>,</p>
                         
@@ -507,7 +501,6 @@ class UserController extends Controller
                             If you did not request this or have questions, please reach out to your assigned Attorney & CPA immediately.
                         </p>
                     </div>
-                </div>
                 ";
 
                 $securityEmailBody = $this->renderEmailLayout($securitySubject, $securityEmailBody, $client->name);
@@ -575,7 +568,6 @@ class UserController extends Controller
                 $client->save();
             }
 
-            $siteName = config('app.name', 'Your CPA Expert');
             $loginUrl = route('login');
             $subject = $request->email_subject;
             $clientRef = sprintf('#CLI-%05d', $client->id);
@@ -584,13 +576,8 @@ class UserController extends Controller
             $portalMsg = $request->email_portal_msg ?: "You can access our 256-bit encrypted Client Portal 24/7 to review tax and case filings, inspect invoices, upload documents, and communicate directly with your assigned Attorney & CPA.";
 
             $htmlBody = "
-            <div style='font-family: Arial, sans-serif; line-height: 1.6; color: #1e293b; max-width: 600px; margin: 0 auto; border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden;'>
-                <div style='background: #0f172a; color: #ffffff; padding: 24px; text-align: center; border-bottom: 3px solid #f59e0b;'>
-                    <h2 style='margin: 0; color: #ffffff; font-size: 20px;'>{$siteName}</h2>
-                    <p style='margin: 4px 0 0 0; color: #94a3b8; font-size: 13px;'>Privileged Legal & CPA Client Portal Access</p>
-                </div>
-                <div style='padding: 24px;'>
-                    <p style='font-size: 15px; margin-top: 0;'>Dear <strong>" . e($client->name) . "</strong>,</p>
+            <div style='padding: 24px;'>
+                <p style='font-size: 15px; margin-top: 0;'>Dear <strong>" . e($client->name) . "</strong>,</p>
                     <p style='font-size: 14px;'>" . nl2br(e($intro)) . "</p>
             ";
 
@@ -640,7 +627,6 @@ class UserController extends Controller
                         CONFIDENTIALITY NOTICE: This transmission is privileged and intended only for the designated recipient.
                     </p>
                 </div>
-            </div>
             ";
 
             // Attempt Email Dispatch with fallback logging

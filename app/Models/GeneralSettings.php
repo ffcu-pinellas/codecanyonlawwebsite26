@@ -40,7 +40,7 @@ class GeneralSettings extends Model
         $setting = static::first();
         return ($setting && !empty($setting->company_email)) 
             ? $setting->company_email 
-            : env('COMPANY_EMAIL', 'support@yourcpaexpert.com');
+            : env('COMPANY_EMAIL', 'support@yourlegalandcpaexpert.store');
     }
 
     public static function getCompanyAddress()
@@ -57,6 +57,49 @@ class GeneralSettings extends Model
         return ($setting && !empty($setting->whatsapp_number)) 
             ? $setting->whatsapp_number 
             : env('WHATSAPP_NUMBER', '+12162301837');
+    }
+
+    /**
+     * Resolve the company contact block (address, phone, email) with the same
+     * precedence used by every email and document letterhead: env override,
+     * then the contact page sections, then hardcoded fallbacks.
+     *
+     * @return array{address:string,phone:string,email:string}
+     */
+    public static function companyDetails()
+    {
+        $contactPage = \App\Models\PageSettings::where('name', 'contact')->first();
+        $contactInfo = $contactPage ? $contactPage->sections()->where('name', 'contact_info')->first() : null;
+        $emailInfo = $contactPage ? $contactPage->sections()->where('name', 'email')->first() : null;
+
+        $address = env('COMPANY_ADDRESS');
+        if (!$address && $contactInfo) {
+            $parts = array_filter([$contactInfo->line_one, $contactInfo->line_two]);
+            if (!empty($parts)) {
+                $address = implode(', ', $parts);
+            }
+        }
+        if (!$address) {
+            $address = '582 Professional Way, Financial District, DC';
+        }
+
+        $phone = env('COMPANY_PHONE');
+        if (!$phone && $contactInfo && $contactInfo->line_two && preg_match('/[0-9]/', $contactInfo->line_two)) {
+            $phone = $contactInfo->line_two;
+        }
+        if (!$phone) {
+            $phone = '(216) 230-1837';
+        }
+
+        $email = env('COMPANY_EMAIL');
+        if (!$email && $emailInfo && $emailInfo->line_one) {
+            $email = $emailInfo->line_one;
+        }
+        if (!$email) {
+            $email = 'support@yourlegalandcpaexpert.store';
+        }
+
+        return compact('address', 'phone', 'email');
     }
 
     /**

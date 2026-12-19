@@ -356,9 +356,10 @@ class AdminInvoiceController extends Controller
     {
         try {
             $companyName = config('app.name', 'Your CPA Expert');
-            $companyAddress = config('settings.company_address', '582 Professional Way, Financial District, DC');
-            $companyPhone = config('settings.company_phone', '(216) 230-1837');
-            $companyEmail = config('settings.company_email', 'support@yourcpaexpert.com');
+            $companyDetails = \App\Models\GeneralSettings::companyDetails();
+            $companyAddress = $companyDetails['address'];
+            $companyPhone = $companyDetails['phone'];
+            $companyEmail = $companyDetails['email'];
             $title = __('Invoice ') . $invoice->invoice_number;
 
             $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('exports.invoice-pdf', compact('title', 'invoice', 'companyName', 'companyAddress', 'companyPhone', 'companyEmail'));

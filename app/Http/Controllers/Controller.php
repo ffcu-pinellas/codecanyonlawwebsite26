@@ -24,10 +24,11 @@ use Illuminate\Routing\Controller as BaseController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\Facades\Mail;
+use App\Traits\EmailLayoutable;
 
 class Controller extends BaseController
 {
-    use AuthorizesRequests, DispatchesJobs, ValidatesRequests;
+    use AuthorizesRequests, DispatchesJobs, ValidatesRequests, EmailLayoutable;
 
     public function __construct()
     {
@@ -143,74 +144,6 @@ class Controller extends BaseController
         }
     }
 
-    /**
-     * Compute the recurring email header variables (app name, address, phone,
-     * email, logo) shared by every professional email layout.
-     *
-     * @return array
-     */
-    protected function emailHeaderVars($recipientName = 'Valued Member')
-    {
-        $generalSettings = \App\Models\GeneralSettings::first();
-        $appName = $generalSettings && $generalSettings->site_name ? $generalSettings->site_name : env('APP_NAME', 'Your CPA Expert');
-
-        $contactPage = \App\Models\PageSettings::where('name', 'contact')->first();
-        $contactInfo = $contactPage ? $contactPage->sections()->where('name(' . 'contact_info' . ')') ?: $contactPage->sections()->where('name', 'contact_info')->first() : null;
-        $emailInfo = $contactPage ? $contactPage->sections()->where('name', 'email')->first() : null;
-
-        $companyAddress = env('COMPANY_ADDRESS');
-        if (!$companyAddress && $contactInfo) {
-            $addressParts = array_filter([$contactInfo->line_one, $contactInfo->line_two]);
-            if (!empty($addressParts)) {
-                $companyAddress = implode(', ', $addressParts);
-            }
-        }
-        if (!$companyAddress) {
-            $companyAddress = '582 Professional Way, Financial District, DC';
-        }
-
-        $companyPhone = env('COMPANY_PHONE');
-        if (!$companyPhone && $contactInfo && $contactInfo->line_two && preg_match('/[0-9]/', $contactInfo->line_two)) {
-            $companyPhone = $contactInfo->line_two;
-        }
-        if (!$companyPhone) {
-            $companyPhone = '(216) 230-1837';
-        }
-
-        $companyEmail = env('COMPANY_EMAIL');
-        if (!$companyEmail && $emailInfo && $emailInfo->line_one) {
-            $companyEmail = $emailInfo->line_one;
-        }
-        if (!$companyEmail) {
-            $companyEmail = 'support@yourcpaexpert.com';
-        }
-
-        $logoSettings = \App\Models\LogoSettings::first();
-        $logoPath = $logoSettings ? $logoSettings->logo : null;
-        if (!$logoPath || (!str_starts_with($logoPath, 'http') && !file_exists(public_path($logoPath)))) {
-            if (file_exists(public_path('upload/settings/logo.png'))) {
-                $logoPath = '/upload/settings/logo.png';
-            } elseif (file_exists(public_path('upload/settings/1731322171New_Project-removebg-preview.png'))) {
-                $logoPath = '/upload/settings/1731322171New_Project-removebg-preview.png';
-            }
-        }
-        $companyLogoUrl = null;
-        if ($logoPath) {
-            if (str_starts_with($logoPath, 'http')) {
-                $companyLogoUrl = $logoPath;
-            } else {
-                $companyLogoUrl = rtrim(env('APP_URL', 'https://yourcpaexpert.com'), '/') . '/' . ltrim($logoPath, '/');
-            }
-        }
-
-        $companyLogoHtml = '';
-        if ($companyLogoUrl) {
-            $companyLogoHtml = '<img class="logo-img" src="' . e($companyLogoUrl) . '" alt="' . e($appName) . '" style="max-height: 50px; width: auto; object-fit: contain;"><br>';
-        }
-
-        return compact('appName', 'companyAddress', 'companyPhone', 'companyEmail', 'companyLogoHtml', 'recipientName');
-    }
-
     protected function getHtmlEmailWrapper($subject, $bodyText, $recipientName = 'Valued Member')
     {
         $vars = $this->emailHeaderVars($recipientName);
@@ -300,21 +233,6 @@ class Controller extends BaseController
         } catch (\Throwable $e) {
             // Silent fallback if email servers are not configured
         }
-    }
-
-    /**
-     * Render the professional email layout around an already-formatted HTML body.
-     * Use this for rich-HTML emails (buttons, custom blocks) that should keep the
-     * standard header / logo / body / footer arrangement without text re-formatting.
-     *
-     * @return string
-     */
-    protected function renderEmailLayout($subject, $bodyHtml, $recipientName = 'Valued Member')
-    {
-        $vars = $this->emailHeaderVars($recipientName);
-        $vars['subject'] = $subject;
-        $vars['body'] = $bodyHtml;
-        return view('emails.layouts.base', $vars)->render();
     }
 
     protected function notifyAdminOfDocumentAction($documentLog, $action, $recipientNotes = null)

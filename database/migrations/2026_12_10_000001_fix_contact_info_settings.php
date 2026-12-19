@@ -21,7 +21,7 @@ return new class extends Migration
                 $fill = [
                     'company_address' => '582 Professional Way, Financial District, DC',
                     'company_phone' => '(216) 230-1837',
-                    'company_email' => 'support@yourcpaexpert.com',
+                    'company_email' => 'support@yourlegalandcpaexpert.store',
                     'whatsapp_number' => '+12162301837',
                 ];
                 $updates = [];
@@ -49,7 +49,7 @@ return new class extends Migration
                         'line_two' => 'Saturday – Sunday: By Appointment',
                     ],
                     'email' => [
-                        'line_one' => 'support@yourcpaexpert.com',
+                        'line_one' => 'support@yourlegalandcpaexpert.store',
                         'line_two' => '(216) 230-1837',
                     ],
                 ];

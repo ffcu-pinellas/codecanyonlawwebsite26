@@ -437,7 +437,6 @@ Route::prefix('/client')->middleware(['auth', 'security.setup'])->as('client.')-
     Route::post('/document-center/{id}/sign-electronic', [ClientViewController::class, 'signDocumentElectronically'])->name('documents.sign-electronic');
     Route::post('/document-center/{id}/upload-signed', [ClientViewController::class, 'uploadSignedDocument'])->name('documents.upload-signed');
     Route::post('/document-center/{id}/reject', [ClientViewController::class, 'rejectDocument'])->name('documents.reject');
-    Route::get('/stop-impersonation', [UserController::class, 'stopImpersonation'])->name('stop-impersonation');
 });
 
 // Global Fallback Exit Impersonation Route (accessible regardless of session role)
