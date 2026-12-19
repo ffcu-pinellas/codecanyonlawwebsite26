@@ -99,15 +99,6 @@ class StaffViewController extends Controller
                 'user_agent' => $request->userAgent(),
             ]);
 
-            // Telegram Notification
-            $telegramMsg = "🔔 <b>Staff Login Alert</b>\n"
-                . "👤 <b>Staff:</b> {$user->name}\n"
-                . "🆔 <b>Staff ID:</b> " . ($staffDetail ? $staffDetail->staff_id : 'N/A') . "\n"
-                . "📅 <b>Time:</b> " . now()->format('M d, Y h:i A') . "\n"
-                . "📍 <b>Location:</b> {$location}\n"
-                . "🖥️ <b>IP:</b> " . $request->ip();
-            $this->sendTelegramNotification($telegramMsg);
-
             // Mandatory Staff 2FA Gate
             if (!session('two_factor_verified')) {
                 if (!$user->two_factor_enabled) {

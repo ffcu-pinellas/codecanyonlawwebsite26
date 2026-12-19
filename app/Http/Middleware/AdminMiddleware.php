@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Str;
 
 class AdminMiddleware
 {
@@ -22,6 +23,12 @@ class AdminMiddleware
             if (!Auth::check() && Auth::guard('admin')->user()) {
                 Auth::login(Auth::guard('admin')->user());
             }
+
+            // Enforce 2FA verification on admin routes
+            if (!session('two_factor_verified') && !Str::startsWith($request->path(), ['security', 'logout'])) {
+                return redirect()->route('client.security.2fa-gate');
+            }
+
             return $next($request);
         }
 

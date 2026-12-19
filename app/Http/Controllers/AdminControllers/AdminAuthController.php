@@ -60,19 +60,19 @@ class AdminAuthController extends Controller
 
             // Authenticate on admin guard as well so admin session persists during client impersonation
             Auth::guard('admin')->login($user, $remember);
-            session(['two_factor_verified' => true]);
 
             $request->session()->regenerate();
 
             SystemAuditLog::logAction('STAFF_LOGIN', "Staff member logged in via /admin/login.", $user->id, 'admin');
 
-            $roles = $user->roles->pluck('name')->map(fn($r) => strtolower($r))->toArray();
-            $roleLabel = in_array('admin', $roles) ? 'Admin' : (in_array('attorney', $roles) ? 'Attorney' : 'Staff');
-            \App\Models\GeneralSettings::sendTelegramNotification("🔐 <b>{$roleLabel} Login Alert</b>\n"
-                . "👤 <b>Name:</b> " . htmlspecialchars($user->name) . "\n"
-                . "📧 <b>Email:</b> " . htmlspecialchars($user->email) . "\n"
-                . "🌐 <b>IP:</b> " . request()->ip() . "\n"
-                . "📅 <b>Time:</b> " . now()->format('Y-m-d H:i:s'));
+            // Enforce 2FA gate for all admin/staff/attorney logins (email code default until PIN is set)
+            if (!session('two_factor_verified')) {
+                if (!$user->two_factor_enabled) {
+                    $user->two_factor_enabled = 1;
+                    $user->save();
+                }
+                return redirect()->route('client.security.2fa-gate');
+            }
 
             return redirect()->intended(route('admin.dashboard'))->with('success', __('Welcome back, ') . $user->name);
         }
