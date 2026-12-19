@@ -9,7 +9,7 @@
         </span>
     </div>
     <div style="display: flex; align-items: center; gap: 10px;">
-        <a href="{{ route('client.stop-impersonation') }}" style="background: #ffffff; color: #9a3412; text-decoration: none; padding: 6px 18px; border-radius: 5px; font-size: 12px; font-weight: 800; display: inline-flex; align-items: center; gap: 7px; box-shadow: 0 2px 6px rgba(0,0,0,0.2); transition: all 0.15s ease;">
+        <a href="{{ route('stop-impersonation') }}" style="background: #ffffff; color: #9a3412; text-decoration: none; padding: 6px 18px; border-radius: 5px; font-size: 12px; font-weight: 800; display: inline-flex; align-items: center; gap: 7px; box-shadow: 0 2px 6px rgba(0,0,0,0.2); transition: all 0.15s ease;">
             <i class="fas fa-sign-out-alt"></i> {{ __('Exit Impersonation & Return to Admin') }}
         </a>
     </div>
