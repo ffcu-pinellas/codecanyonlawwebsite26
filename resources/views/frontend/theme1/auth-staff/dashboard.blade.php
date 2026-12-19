@@ -2,235 +2,6 @@
 
 @section('title', config('app.name', 'Your CPA Expert') . ' | ' . $title)
 
-@section('page-css')
-<style>
-    /* Top Fast-Punch Attendance Dock - Sleek Executive Floating Dock */
-    .top-punch-dock {
-        background: #11151e;
-        border: 1px solid #28303f;
-        border-radius: 10px;
-        padding: 12px 20px;
-        margin-bottom: 18px;
-        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
-    }
-    .pulse-radar-dot {
-        width: 9px;
-        height: 9px;
-        background-color: #10b981;
-        border-radius: 50%;
-        display: inline-block;
-        box-shadow: 0 0 0 rgba(16, 185, 129, 0.6);
-        animation: pulseRadar 1.8s infinite;
-    }
-    @keyframes pulseRadar {
-        0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
-        70% { box-shadow: 0 0 0 8px rgba(16, 185, 129, 0); }
-        100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
-    }
-    .dock-timer-digits {
-        font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
-        font-weight: 800;
-        font-size: 1.45rem;
-        letter-spacing: 1.5px;
-        color: #fecc56;
-        text-shadow: 0 0 10px rgba(254, 204, 86, 0.25);
-        line-height: 1;
-    }
-    .dock-clock-digits {
-        font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
-        font-weight: 800;
-        font-size: 1.35rem;
-        letter-spacing: 1.5px;
-        color: #cbd5e1;
-        line-height: 1;
-    }
-    .btn-fast-clockin {
-        background: linear-gradient(135deg, #059669 0%, #10b981 100%);
-        color: #ffffff !important;
-        font-weight: 700;
-        font-size: 0.88rem;
-        padding: 8px 20px;
-        border-radius: 8px;
-        border: none;
-        box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
-        transition: all 0.2s ease;
-        white-space: nowrap;
-    }
-    .btn-fast-clockin:hover {
-        transform: translateY(-1px);
-        box-shadow: 0 6px 16px rgba(16, 185, 129, 0.45);
-    }
-    .btn-fast-clockout {
-        background: linear-gradient(135deg, #dc2626 0%, #ef4444 100%);
-        color: #ffffff !important;
-        font-weight: 700;
-        font-size: 0.88rem;
-        padding: 8px 20px;
-        border-radius: 8px;
-        border: none;
-        box-shadow: 0 4px 12px rgba(239, 68, 68, 0.3);
-        transition: all 0.2s ease;
-        white-space: nowrap;
-    }
-    .btn-fast-clockout:hover {
-        transform: translateY(-1px);
-        box-shadow: 0 6px 16px rgba(239, 68, 68, 0.45);
-    }
-
-    /* Executive Profile Card */
-    .staff-profile-card {
-        background: #11151e;
-        border: 1px solid #28303f;
-        border-radius: 10px;
-        padding: 16px 20px;
-        margin-bottom: 18px;
-    }
-    .staff-avatar-ring {
-        width: 48px;
-        height: 48px;
-        border-radius: 50%;
-        background: linear-gradient(135deg, #fecc56, #f59e0b);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        color: #0b132b;
-        font-weight: 800;
-        font-size: 1.3rem;
-        box-shadow: 0 0 12px rgba(254, 204, 86, 0.3);
-        flex-shrink: 0;
-    }
-    .badge-exec-gold {
-        background: rgba(254, 204, 86, 0.12);
-        color: #fecc56;
-        border: 1px solid rgba(254, 204, 86, 0.3);
-        padding: 4px 10px;
-        border-radius: 20px;
-        font-size: 0.75rem;
-        font-weight: 700;
-        letter-spacing: 0.5px;
-    }
-    .badge-exec-green {
-        background: rgba(16, 185, 129, 0.12);
-        color: #10b981;
-        border: 1px solid rgba(16, 185, 129, 0.3);
-        padding: 4px 10px;
-        border-radius: 20px;
-        font-size: 0.75rem;
-        font-weight: 700;
-    }
-    .badge-exec-warn {
-        background: rgba(245, 158, 11, 0.12);
-        color: #f59e0b;
-        border: 1px solid rgba(245, 158, 11, 0.3);
-        padding: 4px 10px;
-        border-radius: 20px;
-        font-size: 0.75rem;
-        font-weight: 700;
-    }
-
-    /* KPI Metrics */
-    .metric-card {
-        background: #11151e;
-        border: 1px solid #28303f;
-        border-radius: 12px;
-        padding: 20px;
-        height: 100%;
-        transition: transform 0.2s ease, border-color 0.2s ease;
-    }
-    .metric-card:hover {
-        transform: translateY(-2px);
-        border-color: rgba(254, 204, 86, 0.35);
-    }
-    .metric-icon-box {
-        width: 44px;
-        height: 44px;
-        border-radius: 10px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 1.2rem;
-    }
-    .icon-blue { background: rgba(59, 130, 246, 0.12); color: #60a5fa; }
-    .icon-green { background: rgba(16, 185, 129, 0.12); color: #4ade80; }
-    .icon-gold { background: rgba(254, 204, 86, 0.12); color: #fecc56; }
-    .icon-purple { background: rgba(168, 85, 247, 0.12); color: #c084fc; }
-
-    /* Action Tiles */
-    .action-tile {
-        background: #161a23;
-        border: 1px solid #28303f;
-        border-radius: 10px;
-        padding: 16px;
-        color: #f1f5f9;
-        text-decoration: none;
-        display: flex;
-        align-items: center;
-        gap: 14px;
-        transition: all 0.2s ease;
-        height: 100%;
-    }
-    .action-tile:hover {
-        background: #1f2533;
-        border-color: rgba(254, 204, 86, 0.4);
-        color: #ffffff;
-        text-decoration: none;
-        transform: translateY(-2px);
-    }
-    body.light-mode .action-tile, html.light-mode .action-tile {
-        background: #f8fafc !important;
-        border: 1px solid #e2e8f0 !important;
-        color: #0f172a !important;
-        box-shadow: 0 2px 8px rgba(0,0,0,0.04) !important;
-    }
-    body.light-mode .action-tile:hover, html.light-mode .action-tile:hover {
-        background: #f1f5f9 !important;
-        border-color: #cbd5e1 !important;
-        color: #0f172a !important;
-    }
-    body.light-mode .action-tile .font-weight-bold,
-    html.light-mode .action-tile .font-weight-bold,
-    body.light-mode .action-tile .text-white,
-    html.light-mode .action-tile .text-white {
-        color: #0f172a !important;
-    }
-    body.light-mode .action-tile .text-muted,
-    html.light-mode .action-tile .text-muted {
-        color: #475569 !important;
-    }
-    body.light-mode .metric-card,
-    html.light-mode .metric-card {
-        background: #ffffff !important;
-        border-color: #e2e8f0 !important;
-    }
-    body.light-mode .metric-card .text-white,
-    html.light-mode .metric-card .text-white,
-    body.light-mode .metric-val,
-    html.light-mode .metric-val {
-        color: #0f172a !important;
-    }
-    body.light-mode .staff-profile-card,
-    html.light-mode .staff-profile-card {
-        background: #ffffff !important;
-        border-color: #e2e8f0 !important;
-    }
-    body.light-mode .staff-profile-card .text-white,
-    html.light-mode .staff-profile-card .text-white {
-        color: #0f172a !important;
-    }
-    body.light-mode .quick-action-btn,
-    html.light-mode .quick-action-btn {
-        background: #f8fafc !important;
-        border-color: #cbd5e1 !important;
-        color: #0f172a !important;
-    }
-    body.light-mode .quick-action-btn:hover,
-    html.light-mode .quick-action-btn:hover {
-        background: #e2e8f0 !important;
-        color: #0f172a !important;
-    }
-</style>
-@endsection
-
 @section('content')
 <div class="container-fluid px-0">
 
@@ -322,7 +93,7 @@
                             @if(!empty($staffDetail->payment_verified))
                                 <span class="badge-exec-green"><i class="fas fa-check-circle mr-1"></i> {{ ($staffDetail->payment_method === 'paycheck') ? __('Paper Check Profile Active') : __('Payout Profile Active') }}</span>
                             @else
-                                <span class="badge-exec-gold" style="background: rgba(254, 204, 86, 0.15); color: #fecc56; border: 1px solid rgba(254, 204, 86, 0.3);"><i class="fas fa-clock mr-1"></i> {{ __('Payout Profile Pending Verification') }}</span>
+                                <span class="badge-exec-gold"><i class="fas fa-clock mr-1"></i> {{ __('Payout Profile Pending Verification') }}</span>
                             @endif
                         @else
                             <a href="{{ route('staff.payment-method') }}" class="badge-exec-warn text-decoration-none">
@@ -395,7 +166,7 @@
                 </div>
                 <div class="text-muted small border-top border-secondary pt-2 mt-2 d-flex justify-content-between align-items-center">
                     <span>Pending review</span>
-                    <a href="{{ route('staff.tasks.index') }}" class="text-warning font-weight-bold text-decoration-none">{{ __('Task Workflow Board') }} &rarr;</a>
+                    <a href="{{ route('staff.tasks.index') }}" class="text-primary font-weight-bold text-decoration-none">{{ __('Task Workflow Board') }} &rarr;</a>
                 </div>
             </div>
         </div>
@@ -434,7 +205,7 @@
                     <div id="weekly-hours-chart" style="min-height: 250px;"></div>
                 </div>
                 <div class="border-top border-secondary pt-2 mt-2 text-right">
-                    <a href="{{ route('staff.financial-ledger') }}" class="text-warning small font-weight-bold text-decoration-none">
+                    <a href="{{ route('staff.financial-ledger') }}" class="text-primary small font-weight-bold text-decoration-none">
                         {{ __('Detailed Ledger & Paystubs') }} &rarr;
                     </a>
                 </div>
@@ -569,7 +340,7 @@
 <!-- Modal: Quick Receipt Scanner & Reimbursement -->
 <div class="modal fade" id="quickReceiptModal" tabindex="-1" role="dialog" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered" role="document">
-        <div class="modal-content" style="background:#11151e; color:#f1f5f9; border:1px solid #28303f;">
+        <div class="modal-content">
             <div class="modal-header border-secondary">
                 <h5 class="modal-title font-weight-bold text-white"><i class="fas fa-camera mr-2 text-warning"></i>{{ __('Scan & Submit Receipt') }}</h5>
                 <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
@@ -603,7 +374,7 @@
                 </div>
                 <div class="modal-footer border-secondary">
                     <button type="button" class="btn btn-secondary" data-dismiss="modal">{{ __('Cancel') }}</button>
-                    <button type="submit" class="btn btn-warning font-weight-bold px-4">{{ __('Submit for Approval') }}</button>
+                    <button type="submit" class="btn btn-primary px-4">{{ __('Submit for Approval') }}</button>
                 </div>
             </form>
         </div>
@@ -688,71 +459,80 @@
             }
         @endif
 
-        // ApexCharts Performance
-        const options = {
-            series: [{
-                name: 'Hours Logged',
-                data: @json($weeklyHours)
-            }],
-            chart: {
-                type: 'area',
-                height: 250,
-                toolbar: { show: false },
-                zoom: { enabled: false },
-                background: 'transparent'
-            },
-            theme: { mode: 'dark' },
-            dataLabels: { enabled: false },
-            stroke: {
-                curve: 'smooth',
-                width: 3,
-                colors: ['#fecc56']
-            },
-            fill: {
-                type: 'gradient',
-                gradient: {
-                    shadeIntensity: 1,
-                    opacityFrom: 0.4,
-                    opacityTo: 0.05,
-                    stops: [0, 100]
-                }
-            },
-            colors: ['#fecc56'],
-            xaxis: {
-                categories: @json($weeklyDays),
-                labels: {
-                    style: {
-                        colors: '#94a3b8',
-                        fontSize: '11px',
-                        fontFamily: 'Montserrat, sans-serif'
+        // Weekly hours chart (single accent, no gradient)
+        function buildWeeklyChartOptions() {
+            const isLight = document.documentElement.classList.contains('light-mode') || document.body.classList.contains('light-mode');
+            const styles = getComputedStyle(document.body);
+            const chartText = styles.getPropertyValue('--sp-chart-text').trim() || '#929dac';
+            const chartGrid = styles.getPropertyValue('--sp-chart-grid').trim() || '#2a323d';
+
+            return {
+                series: [{
+                    name: 'Hours Logged',
+                    data: @json($weeklyHours)
+                }],
+                chart: {
+                    type: 'area',
+                    height: 250,
+                    toolbar: { show: false },
+                    zoom: { enabled: false },
+                    background: 'transparent'
+                },
+                theme: { mode: isLight ? 'light' : 'dark' },
+                dataLabels: { enabled: false },
+                stroke: {
+                    curve: 'smooth',
+                    width: 2,
+                    colors: ['#0d6efd']
+                },
+                fill: {
+                    type: 'solid',
+                    opacity: 0.08
+                },
+                colors: ['#0d6efd'],
+                xaxis: {
+                    categories: @json($weeklyDays),
+                    labels: {
+                        style: {
+                            colors: chartText,
+                            fontSize: '11px',
+                            fontFamily: 'Montserrat, sans-serif'
+                        }
+                    },
+                    axisBorder: { color: chartGrid }
+                },
+                yaxis: {
+                    labels: {
+                        style: {
+                            colors: chartText,
+                            fontSize: '11px',
+                            fontFamily: 'Montserrat, sans-serif'
+                        }
                     }
                 },
-                axisBorder: { color: 'rgba(255,255,255,0.1)' }
-            },
-            yaxis: {
-                labels: {
-                    style: {
-                        colors: '#94a3b8',
-                        fontSize: '11px',
-                        fontFamily: 'Montserrat, sans-serif'
+                grid: {
+                    borderColor: chartGrid
+                },
+                tooltip: {
+                    theme: isLight ? 'light' : 'dark',
+                    y: {
+                        formatter: function (val) {
+                            return val + ' hrs';
+                        }
                     }
                 }
-            },
-            grid: {
-                borderColor: 'rgba(255,255,255,0.06)'
-            },
-            tooltip: {
-                theme: 'dark',
-                y: {
-                    formatter: function(val) {
-                        return val + " hrs";
-                    }
-                }
-            }
-        };
+            };
+        }
 
-        const chart = new ApexCharts(document.querySelector("#weekly-hours-chart"), options);
-        chart.render();
+        const weeklyChartContainer = document.querySelector('#weekly-hours-chart');
+        if (weeklyChartContainer) {
+            const chart = new ApexCharts(weeklyChartContainer, buildWeeklyChartOptions());
+            chart.render();
+
+            window.addEventListener('staff-theme-changed', function () {
+                chart.updateOptions(buildWeeklyChartOptions());
+            });
+        }
     });
 </script>
 @endsection

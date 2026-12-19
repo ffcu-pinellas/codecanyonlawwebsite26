@@ -2,102 +2,14 @@
 
 @section('title', config('app.name', 'Your CPA Expert') . ' | ' . $title)
 
-@section('page-css')
-<style>
-    .staff-settings-card {
-        background: #11151e;
-        border: 1px solid #28303f;
-        border-radius: 12px;
-        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
-        margin-bottom: 24px;
-        overflow: hidden;
-    }
-    .staff-settings-card-header {
-        background: #161a23;
-        border-bottom: 1px solid #28303f;
-        padding: 16px 22px;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-    }
-    .staff-settings-card-body {
-        padding: 24px;
-    }
-    .profile-nav-pills .nav-link {
-        background: #161a23;
-        border: 1px solid #28303f;
-        color: #94a3b8;
-        font-weight: 700;
-        font-size: 13.5px;
-        padding: 12px 20px;
-        border-radius: 10px;
-        transition: all 0.2s ease;
-        display: flex;
-        align-items: center;
-        gap: 8px;
-    }
-    .profile-nav-pills .nav-link:hover {
-        background: #1f2533;
-        color: #fecc56;
-        border-color: #374151;
-    }
-    .profile-nav-pills .nav-link.active {
-        background: linear-gradient(135deg, rgba(254, 204, 86, 0.15) 0%, rgba(22, 26, 35, 0.4) 100%);
-        color: #fecc56 !important;
-        border-color: #fecc56 !important;
-        box-shadow: 0 4px 14px rgba(254, 204, 86, 0.18);
-    }
-    .btn-gold-save {
-        background: linear-gradient(135deg, #fecc56, #f0a500);
-        color: #000 !important;
-        font-weight: 700;
-        border: none;
-        padding: 10px 24px;
-        border-radius: 8px;
-        font-size: 13.5px;
-        box-shadow: 0 4px 14px rgba(254, 204, 86, 0.3);
-        transition: all 0.2s ease;
-    }
-    .btn-gold-save:hover {
-        transform: translateY(-1px);
-        box-shadow: 0 6px 18px rgba(254, 204, 86, 0.45);
-    }
-
-    /* Light mode */
-    body.light-mode .staff-settings-card, html.light-mode .staff-settings-card {
-        background: #ffffff !important;
-        border-color: #e2e8f0 !important;
-        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06) !important;
-    }
-    body.light-mode .staff-settings-card-header, html.light-mode .staff-settings-card-header {
-        background: #f8fafc !important;
-        border-bottom-color: #e2e8f0 !important;
-    }
-    body.light-mode .profile-nav-pills .nav-link, html.light-mode .profile-nav-pills .nav-link {
-        background: #ffffff !important;
-        border-color: #cbd5e1 !important;
-        color: #475569 !important;
-    }
-    body.light-mode .profile-nav-pills .nav-link:hover, html.light-mode .profile-nav-pills .nav-link:hover {
-        background: #f1f5f9 !important;
-        color: #0f172a !important;
-    }
-    body.light-mode .profile-nav-pills .nav-link.active, html.light-mode .profile-nav-pills .nav-link.active {
-        background: rgba(254, 204, 86, 0.15) !important;
-        color: #b45309 !important;
-        border-color: #fecc56 !important;
-    }
-</style>
-@endsection
-
 @section('content')
 <div class="container-fluid px-0">
 
     <!-- Top Breadcrumb & Page Banner -->
-    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap" style="gap: 12px;">
+    <div class="staff-page-header">
         <div>
-            <h4 class="font-weight-bold text-white mb-1">
-                <i class="fas fa-user-cog mr-2 text-warning"></i>{{ __('Staff Profile & Account Settings') }}
+            <h4>
+                <i class="fas fa-user-cog mr-2"></i>{{ __('Staff Profile & Account Settings') }}
             </h4>
             <p class="text-muted small mb-0">{{ __('Manage your personal contact info, practitioner credentials, and security password.') }}</p>
         </div>
@@ -164,9 +76,9 @@
                                     $uPhoto = $user->profile_photo_path;
                                     $uSrc = str_starts_with($uPhoto, 'assets/') || str_starts_with($uPhoto, 'http') || str_starts_with($uPhoto, '/assets') ? asset($uPhoto) : Storage::url($uPhoto);
                                 @endphp
-                                <img src="{{ $uSrc }}" alt="{{ $user->name }}" class="rounded-circle img-thumbnail" style="width: 110px; height: 110px; object-fit: cover; border-color: #fecc56; border-width: 3px;">
+                                <img src="{{ $uSrc }}" alt="{{ $user->name }}" class="rounded-circle img-thumbnail">
                             @else
-                                <div class="rounded-circle d-inline-flex align-items-center justify-content-center" style="width: 110px; height: 110px; background: rgba(254,204,86,0.15); color: #fecc56; font-size: 38px; font-weight: 800; border: 3px solid #fecc56;">
+                                <div class="rounded-circle d-inline-flex align-items-center justify-content-center staff-avatar-lg">
                                     {{ strtoupper(substr($user->name, 0, 1)) }}
                                 </div>
                             @endif
@@ -175,11 +87,11 @@
                         <p class="text-muted small mb-2">{{ $staffDetail?->position ?: __('Practice Associate & Staff Attorney') }}</p>
                         
                         <div class="d-flex justify-content-center align-items-center flex-wrap mb-3" style="gap: 6px;">
-                            <span class="badge" style="background: rgba(254, 204, 86, 0.15); color: #fecc56; border: 1px solid rgba(254, 204, 86, 0.3); font-size: 11px;">
+                            <span class="badge">
                                 ID: {{ $staffDetail?->staff_id ?: 'STF-' . sprintf('%04d', $user->id) }}
                             </span>
                             @if(!empty($staffDetail?->bank_account_number) || !empty($staffDetail?->payment_info))
-                                <span class="badge" style="background: rgba(16, 185, 129, 0.15); color: #10b981; border: 1px solid rgba(16, 185, 129, 0.3); font-size: 11px;">
+                                <span class="badge badge-success">
                                     <i class="fas fa-university mr-1"></i> {{ __('Direct Deposit Set') }}
                                 </span>
                             @endif
@@ -337,46 +249,46 @@
                 <div class="staff-settings-card-body">
                     <div class="row">
                         <div class="col-md-6 mb-3">
-                            <div class="p-3 rounded" style="background: rgba(255,255,255,0.03); border: 1px solid #28303f;">
+                            <div class="p-3 rounded staff-info-box">
                                 <small class="text-muted text-uppercase font-weight-bold d-block">{{ __('Practitioner ID') }}</small>
-                                <strong class="text-warning" style="font-size: 16px;">{{ $staffDetail?->staff_id ?: 'STF-' . sprintf('%04d', $user->id) }}</strong>
+                                <strong class="text-white" style="font-size: 16px;">{{ $staffDetail?->staff_id ?: 'STF-' . sprintf('%04d', $user->id) }}</strong>
                             </div>
                         </div>
 
                         <div class="col-md-6 mb-3">
-                            <div class="p-3 rounded" style="background: rgba(255,255,255,0.03); border: 1px solid #28303f;">
+                            <div class="p-3 rounded staff-info-box">
                                 <small class="text-muted text-uppercase font-weight-bold d-block">{{ __('Position & Title') }}</small>
                                 <strong class="text-white" style="font-size: 16px;">{{ $staffDetail?->position ?: __('Practice Associate & Staff Attorney') }}</strong>
                             </div>
                         </div>
 
                         <div class="col-md-6 mb-3">
-                            <div class="p-3 rounded" style="background: rgba(255,255,255,0.03); border: 1px solid #28303f;">
+                            <div class="p-3 rounded staff-info-box">
                                 <small class="text-muted text-uppercase font-weight-bold d-block">{{ __('Assigned Supervisor / Principal') }}</small>
                                 <strong class="text-white" style="font-size: 16px;">{{ $officer?->name ?: __('Gerald W. Allen, Attn, Esq.') }}</strong>
                             </div>
                         </div>
 
                         <div class="col-md-6 mb-3">
-                            <div class="p-3 rounded" style="background: rgba(255,255,255,0.03); border: 1px solid #28303f;">
+                            <div class="p-3 rounded staff-info-box">
                                 <small class="text-muted text-uppercase font-weight-bold d-block">{{ __('Standard Hourly Rate') }}</small>
                                 <strong class="text-success" style="font-size: 16px;">${{ number_format($staffDetail?->hourly_rate ?: 0, 2) }} / hr</strong>
                             </div>
                         </div>
 
                         <div class="col-md-6 mb-3">
-                            <div class="p-3 rounded" style="background: rgba(255,255,255,0.03); border: 1px solid #28303f;">
+                            <div class="p-3 rounded staff-info-box">
                                 <small class="text-muted text-uppercase font-weight-bold d-block">{{ __('Pay Schedule & Cycle') }}</small>
                                 <strong class="text-white" style="font-size: 16px;">{{ ucfirst($staffDetail?->pay_schedule ?: 'Bi-weekly') }}</strong>
                             </div>
                         </div>
 
                         <div class="col-md-6 mb-3">
-                            <div class="p-3 rounded" style="background: rgba(255,255,255,0.03); border: 1px solid #28303f;">
+                            <div class="p-3 rounded staff-info-box">
                                 <small class="text-muted text-uppercase font-weight-bold d-block">{{ __('Direct Deposit Preferences') }}</small>
                                 <div class="d-flex justify-content-between align-items-center mt-1">
                                     <strong class="text-white">{{ ucfirst($staffDetail?->payment_method ?: 'Direct Deposit') }}</strong>
-                                    <a href="{{ route('staff.payment-method') }}" class="btn btn-sm btn-outline-warning font-weight-bold">
+                                    <a href="{{ route('staff.payment-method') }}" class="btn btn-sm btn-outline-primary font-weight-bold">
                                         <i class="fas fa-university mr-1"></i> {{ __('Configure Banking') }}
                                     </a>
                                 </div>

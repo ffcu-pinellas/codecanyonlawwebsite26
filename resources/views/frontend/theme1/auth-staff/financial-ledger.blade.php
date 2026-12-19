@@ -2,77 +2,6 @@
 
 @section('title', config('app.name', 'laravel') . ' | ' . $title)
 
-@section('page-css')
-<style>
-    .ledger-card {
-        background: #11151e;
-        border: 1px solid #28303f;
-        border-radius: 12px;
-        box-shadow: 0 4px 16px rgba(0,0,0,0.3);
-        margin-bottom: 25px;
-        color: #f1f5f9;
-    }
-    .wage-indicator {
-        font-size: 2.2rem;
-        font-weight: 800;
-        color: #10b981;
-        font-family: 'Montserrat', sans-serif;
-    }
-    .status-badge {
-        font-size: 0.75rem;
-        padding: 5px 10px;
-        border-radius: 20px;
-        font-weight: 600;
-    }
-    .ledger-summary-box {
-        background: rgba(255, 255, 255, 0.03);
-        border: 1px solid #28303f;
-    }
-
-    body.light-mode .ledger-card {
-        background: #ffffff !important;
-        border-color: #e2e8f0 !important;
-        box-shadow: 0 4px 16px rgba(0,0,0,0.06) !important;
-        color: #0f172a !important;
-    }
-    body.light-mode .ledger-card [style*="color: #fecc56"],
-    body.light-mode .ledger-card [style*="color:#fecc56"],
-    body.light-mode .ledger-card h5,
-    body.light-mode .ledger-card h6 {
-        color: #b45309 !important;
-    }
-    body.light-mode .ledger-card input.form-control,
-    body.light-mode .ledger-card textarea.form-control {
-        background: #ffffff !important;
-        border-color: #cbd5e1 !important;
-        color: #0f172a !important;
-    }
-    body.light-mode .ledger-card .list-group-item {
-        border-color: #e2e8f0 !important;
-    }
-    body.light-mode .ledger-card table {
-        color: #0f172a !important;
-    }
-    body.light-mode .ledger-card table th {
-        color: #475569 !important;
-        border-color: #e2e8f0 !important;
-    }
-    body.light-mode .ledger-card table td {
-        color: #0f172a !important;
-        border-color: #e2e8f0 !important;
-    }
-    body.light-mode .ledger-card .list-group-item .font-italic {
-        background: #f8fafc !important;
-        border-color: #e2e8f0 !important;
-        color: #475569 !important;
-    }
-    body.light-mode .ledger-summary-box {
-        background: #f8fafc !important;
-        border-color: #e2e8f0 !important;
-    }
-</style>
-@endsection
-
 @section('content')
 @php
     $ledgerTotals = $user->staffLedgerEntries()
@@ -102,6 +31,13 @@
     $netRemaining = $remReim + $remBonus - $remDebt;
 @endphp
 <div class="container-fluid py-4">
+    <div class="staff-page-header">
+        <div>
+            <h4><i class="fas fa-wallet mr-2"></i>{{ __('Financial Ledger') }}</h4>
+            <p class="text-muted small mb-0">{{ __('Review wages, reimbursements, payout requests, and official statements.') }}</p>
+        </div>
+    </div>
+
     <div class="row">
         <!-- Main Ledger Details -->
         <div class="col-lg-7">
@@ -160,7 +96,7 @@
                 <div class="card-body">
                     <h6 class="mb-3 text-white font-weight-bold"><i class="fas fa-list-alt mr-2 text-primary"></i>{{ __('Itemized Ledger History') }}</h6>
                     <div class="table-responsive">
-                        <table class="table table-hover mb-0" style="font-size: 0.9rem;">
+                        <table class="table table-hover mb-0">
                             <thead>
                                 <tr class="text-muted small">
                                     <th>{{ __('Date') }}</th>
@@ -256,7 +192,7 @@
                         <div class="col-6">
                             <h6 class="mb-0 text-white font-weight-bold">{{ __('Next Payday') }}</h6>
                         </div>
-                        <div class="col-6 text-right font-weight-bold text-warning">
+                        <div class="col-6 text-right font-weight-bold">
                             {{ $staffDetail->next_pay_date ? $staffDetail->next_pay_date->format('F d, Y') : __('Not Scheduled') }}
                         </div>
                     </div>
@@ -297,7 +233,7 @@
             <!-- Request Payout Card -->
             <div class="card ledger-card mb-4">
                 <div class="card-body">
-                    <h5 class="mb-4 font-weight-bold" style="color: #fecc56;"><i class="fas fa-hand-holding-usd mr-2 text-warning"></i>{{ __('Request Payout') }}</h5>
+                    <h5 class="mb-4 font-weight-bold"><i class="fas fa-hand-holding-usd mr-2"></i>{{ __('Request Payout') }}</h5>
                     
                     <div class="alert alert-info small mb-4" style="background: rgba(56, 189, 248, 0.1); border: 1px solid rgba(56, 189, 248, 0.3); color: #38bdf8;">
                         <i class="fas fa-info-circle mr-2"></i> {{ __('Use this section to request a payout. Requested funds are deducted immediately upon submission.') }}
@@ -324,7 +260,7 @@
                             <textarea name="notes" class="form-control" rows="3" placeholder="{{ __('Optional notes for supervisor...') }}" style="background: #161a23; border: 1px solid #28303f; color: #f1f5f9;"></textarea>
                         </div>
 
-                        <button type="submit" class="btn btn-warning btn-block text-uppercase font-weight-bold text-dark" @if($claimableAmount <= 0) disabled @endif style="letter-spacing: 0.5px; border-radius: 8px; padding: 12px;">
+                        <button type="submit" class="btn btn-primary btn-block" @if($claimableAmount <= 0) disabled @endif>
                             <i class="fas fa-paper-plane mr-1"></i> {{ __('Submit Payout Request') }}
                         </button>
                     </form>
@@ -334,14 +270,14 @@
             <!-- Payout Request History Card -->
             <div class="card ledger-card">
                 <div class="card-body">
-                    <h6 class="mb-3 font-weight-bold" style="color: #fecc56;"><i class="fas fa-history mr-2"></i>{{ __('Request History') }}</h6>
+                    <h6 class="mb-3 font-weight-bold"><i class="fas fa-history mr-2"></i>{{ __('Request History') }}</h6>
                     
                     <div class="list-group list-group-flush">
                         @forelse($payoutRequests as $request)
                             <div class="list-group-item px-0 py-3" style="background: transparent; border-color: rgba(255,255,255,0.08);">
                                 <div class="d-flex justify-content-between align-items-center">
                                     <div>
-                                        <span class="font-weight-bold" style="color: #fecc56; font-size: 15px;">${{ number_format($request->amount, 2) }}</span>
+                                        <span class="font-weight-bold" style="font-size: 15px;">${{ number_format($request->amount, 2) }}</span>
                                         <small class="text-muted d-block">{{ $request->created_at->format('M d, Y h:i A') }}</small>
                                     </div>
                                     <div class="d-flex align-items-center" style="gap: 6px;">

@@ -366,7 +366,7 @@
 <div id="globalMessageToast" class="position-fixed" style="top: 20px; right: 20px; z-index: 9999999; display: none; max-width: 360px; width: calc(100vw - 40px); background: #161a23; border: 1.5px solid #fecc56; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.85); padding: 14px 16px; transition: all 0.3s ease;">
   <div class="d-flex align-items-start" style="gap: 12px;">
     <div style="width: 40px; height: 40px; border-radius: 50%; background: rgba(254,204,86,0.15); color: #fecc56; display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0; border: 1.5px solid #fecc56;">
-      💬
+      <i class="fas fa-comment-dots"></i>
     </div>
     <div class="flex-grow-1" style="min-width: 0;">
       <div class="d-flex justify-content-between align-items-center mb-1">

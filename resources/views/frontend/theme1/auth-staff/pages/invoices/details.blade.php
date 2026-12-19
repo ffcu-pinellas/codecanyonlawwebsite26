@@ -2,97 +2,6 @@
 
 @section('title', config('app.name', 'laravel') . ' | ' . $title)
 
-@section('page-css')
-<style>
-    .invoice-container {
-        background: #11151e;
-        border: 1px solid #28303f;
-        border-radius: 14px;
-        padding: 40px;
-        box-shadow: 0 4px 16px rgba(0,0,0,0.25);
-        margin-bottom: 30px;
-        position: relative;
-        color: #f1f5f9;
-    }
-    body.light-mode .invoice-container, html.light-mode .invoice-container {
-        background: #ffffff;
-        border-color: #e2e8f0;
-        box-shadow: 0 4px 16px rgba(0,0,0,0.05);
-        color: #0f172a;
-    }
-    .invoice-header {
-        border-bottom: 2px solid #28303f;
-        padding-bottom: 25px;
-        margin-bottom: 25px;
-    }
-    body.light-mode .invoice-header, html.light-mode .invoice-header {
-        border-bottom-color: #f1f5f9;
-    }
-    .status-badge-unpaid { background-color: rgba(239, 68, 68, 0.15); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.3); font-weight: 600; font-size: 0.8rem; padding: 6px 15px; border-radius: 20px; text-transform: uppercase; }
-    .status-badge-paid { background-color: rgba(16, 185, 129, 0.15); color: #10b981; border: 1px solid rgba(16, 185, 129, 0.3); font-weight: 600; font-size: 0.8rem; padding: 6px 15px; border-radius: 20px; text-transform: uppercase; }
-    .status-badge-cancelled { background-color: rgba(148, 163, 184, 0.15); color: #94a3b8; border: 1px solid rgba(148, 163, 184, 0.3); font-weight: 600; font-size: 0.8rem; padding: 6px 15px; border-radius: 20px; text-transform: uppercase; }
-    
-    .section-title {
-        font-weight: 700;
-        color: #f1f5f9;
-        font-family: 'Montserrat', sans-serif;
-    }
-    body.light-mode .section-title, html.light-mode .section-title {
-        color: #0f172a;
-    }
-    .company-logo-text {
-        font-size: 1.6rem;
-        font-weight: 800;
-        color: #fecc56;
-        letter-spacing: 0.5px;
-    }
-    body.light-mode .company-logo-text, html.light-mode .company-logo-text {
-        color: #0f172a;
-    }
-    .invoice-table thead th {
-        background: #1a202c;
-        color: #fecc56;
-        border-color: #28303f;
-    }
-    body.light-mode .invoice-table thead th, html.light-mode .invoice-table thead th {
-        background: #f8fafc;
-        color: #0f172a;
-        border-color: #e2e8f0;
-    }
-    .invoice-table td, .invoice-table th {
-        border-color: #28303f;
-        color: inherit;
-    }
-    body.light-mode .invoice-table td, body.light-mode .invoice-table th {
-        border-color: #e2e8f0;
-    }
-    @media print {
-        body * {
-            visibility: hidden;
-        }
-        .invoice-container, .invoice-container * {
-            visibility: visible;
-        }
-        .invoice-container {
-            position: absolute;
-            left: 0;
-            top: 0;
-            width: 100%;
-            padding: 0;
-            box-shadow: none;
-            background: white !important;
-            color: black !important;
-        }
-        .print-btn-container {
-            display: none !important;
-        }
-        .client-navigation, .top-bar-wrapper, .mobile-close-btn {
-            display: none !important;
-        }
-    }
-</style>
-@endsection
-
 @section('content')
 <div class="container-fluid py-4">
     <!-- Back & Print Actions -->
@@ -193,7 +102,7 @@
                 </div>
                 <div class="py-3 border-top mt-2" style="font-size: 1.25rem; border-color: rgba(254, 204, 86, 0.4) !important;">
                     <span class="font-weight-bold mr-4" style="color: inherit;">{{ __('Amount Due:') }}</span>
-                    <span class="font-weight-bold text-warning">${{ number_format($invoice->amount, 2) }}</span>
+                    <span class="font-weight-bold text-white">${{ number_format($invoice->amount, 2) }}</span>
                 </div>
             </div>
         </div>

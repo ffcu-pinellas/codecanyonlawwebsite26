@@ -2,61 +2,13 @@
 
 @section('title', config('app.name', 'laravel') . ' | ' . $title)
 
-@section('page-css')
-<style>
-    .payment-preference-card {
-        background: #11151e;
-        border-radius: 12px;
-        border: 1px solid #28303f;
-        box-shadow: 0 4px 16px rgba(0,0,0,0.3);
-        padding: 30px;
-    }
-    .custom-control-label {
-        font-weight: 600;
-        color: #f1f5f9;
-    }
-    .upload-container {
-        border: 2px dashed #334155;
-        border-radius: 12px;
-        padding: 20px;
-        text-align: center;
-        background: #0f172a;
-        cursor: pointer;
-        transition: all 0.2s;
-    }
-    .upload-container:hover {
-        border-color: #fecc56;
-        background: rgba(254, 204, 86, 0.05);
-    }
-    .file-preview {
-        font-size: 0.8rem;
-        color: #94a3b8;
-        margin-top: 5px;
-    }
-
-    /* Light Mode */
-    body.light-mode .payment-preference-card, html.light-mode .payment-preference-card {
-        background: #ffffff !important;
-        border-color: #e2e8f0 !important;
-        box-shadow: 0 4px 16px rgba(0,0,0,0.06) !important;
-    }
-    body.light-mode .custom-control-label, html.light-mode .custom-control-label {
-        color: #0f172a !important;
-    }
-    body.light-mode .upload-container, html.light-mode .upload-container {
-        background: #f8fafc !important;
-        border-color: #cbd5e1 !important;
-    }
-</style>
-@endsection
-
 @section('content')
 <div class="container-fluid px-0">
     <div class="row justify-content-center">
         <div class="col-lg-8">
             <div class="payment-preference-card">
                 <div class="d-flex align-items-center mb-4 border-bottom border-secondary pb-3">
-                    <a href="{{ route('staff.dashboard') }}" class="btn btn-outline-secondary btn-sm mr-3 text-light" style="border-radius: 50%; width: 32px; height: 32px; padding: 4px;"><i class="fas fa-arrow-left"></i></a>
+                    <a href="{{ route('staff.dashboard') }}" class="btn btn-sm btn-outline-secondary mr-3" title="{{ __('Back to Dashboard') }}"><i class="fas fa-arrow-left"></i></a>
                     <h5 class="mb-0 text-white font-weight-bold">{{ __('Payment Preferences & Direct Deposit Setup') }}</h5>
                 </div>
 
@@ -176,7 +128,7 @@
                     </div>
 
                     <div class="border-top pt-4 mt-2">
-                        <button type="submit" class="btn btn-primary btn-lg px-4" style="background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%); border: none;">
+                        <button type="submit" class="btn btn-primary px-4">
                             {{ __('Save Preferences') }}
                         </button>
                         <a href="{{ route('staff.dashboard') }}" class="btn btn-light btn-lg ml-2">{{ __('Cancel') }}</a>

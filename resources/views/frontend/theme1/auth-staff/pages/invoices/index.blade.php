@@ -2,65 +2,6 @@
 
 @section('title', config('app.name', 'laravel') . ' | ' . $title)
 
-@section('page-css')
-<style>
-    .invoice-card {
-        background: #11151e;
-        border: 1px solid #28303f;
-        border-radius: 14px;
-        padding: 24px;
-        box-shadow: 0 4px 16px rgba(0,0,0,0.25);
-        margin-bottom: 25px;
-    }
-    body.light-mode .invoice-card, html.light-mode .invoice-card {
-        background: #ffffff;
-        border-color: #e2e8f0;
-        box-shadow: 0 4px 16px rgba(0,0,0,0.05);
-    }
-    .status-badge-unpaid { background-color: rgba(239, 68, 68, 0.15); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.3); font-weight: 600; font-size: 0.75rem; padding: 5px 12px; border-radius: 20px; }
-    .status-badge-paid { background-color: rgba(16, 185, 129, 0.15); color: #10b981; border: 1px solid rgba(16, 185, 129, 0.3); font-weight: 600; font-size: 0.75rem; padding: 5px 12px; border-radius: 20px; }
-    .status-badge-cancelled { background-color: rgba(148, 163, 184, 0.15); color: #94a3b8; border: 1px solid rgba(148, 163, 184, 0.3); font-weight: 600; font-size: 0.75rem; padding: 5px 12px; border-radius: 20px; }
-    
-    .section-title {
-        font-weight: 700;
-        color: #f1f5f9;
-        margin-bottom: 25px;
-        font-family: 'Montserrat', sans-serif;
-    }
-    body.light-mode .section-title, html.light-mode .section-title {
-        color: #0f172a;
-    }
-    .table-adaptive thead th {
-        background: #1a202c;
-        color: #fecc56;
-        border-color: #28303f;
-        font-size: 12.5px;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 0.5px;
-    }
-    body.light-mode .table-adaptive thead th, html.light-mode .table-adaptive thead th {
-        background: #f8fafc;
-        color: #0f172a;
-        border-color: #e2e8f0;
-    }
-    .table-adaptive tbody tr {
-        border-color: #28303f;
-    }
-    body.light-mode .table-adaptive tbody tr, html.light-mode .table-adaptive tbody tr {
-        border-color: #e2e8f0;
-    }
-    .table-adaptive tbody td {
-        border-color: #28303f;
-        color: #e2e8f0;
-    }
-    body.light-mode .table-adaptive tbody td, html.light-mode .table-adaptive tbody td {
-        border-color: #e2e8f0;
-        color: #1e293b;
-    }
-</style>
-@endsection
-
 @section('content')
 <div class="container-fluid py-4">
     <div class="d-flex justify-content-between align-items-center mb-4">
@@ -112,7 +53,7 @@
                                 @foreach($invoices as $invoice)
                                     <tr>
                                         <td>
-                                            <span class="font-weight-bold" style="color: #fecc56;">{{ $invoice->invoice_number }}</span>
+                                            <span class="font-weight-bold">{{ $invoice->invoice_number }}</span>
                                         </td>
                                         <td>
                                             <span class="font-weight-bold" style="color: inherit;">{{ $invoice->client->name }}</span>
