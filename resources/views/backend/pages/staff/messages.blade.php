@@ -82,6 +82,11 @@
         margin-top: 5px;
         opacity: 0.7;
     }
+    .chat-status {
+        font-size: 0.6rem;
+        margin-left: 6px;
+        white-space: nowrap;
+    }
     .chat-bubble-sent .chat-time {
         text-align: right;
         color: rgba(255, 255, 255, 0.7);
@@ -122,6 +127,14 @@
                                 <span class="badge badge-info small" style="font-size: 0.65rem;">{{ __('Staff Member') }}</span>
                             </div>
                         </div>
+                        <div class="d-flex align-items-center mr-2">
+                            <button type="button" id="adminMyReceiptsBtn" class="btn btn-sm btn-outline-info px-2" title="Toggle whether your read receipts are shared">
+                                <i class="fas fa-check-double"></i> <span id="adminMyReceiptsLabel">{{ $myReceiptsEnabled ? 'On' : 'Off' }}</span>
+                            </button>
+                            <button type="button" id="adminContactReceiptsBtn" class="btn btn-sm btn-outline-warning px-2" title="Toggle whether you see this staff member's read receipts">
+                                <i class="fas fa-user-check"></i> <span id="adminContactReceiptsLabel">{{ $contactReceiptsEnabled ? 'On' : 'Off' }}</span>
+                            </button>
+                        </div>
                         <div class="d-flex align-items-center">
                             <button type="button" class="btn btn-outline-info btn-sm font-weight-bold mr-2" onclick="launchStaffCall('audio')">
                                 <i class="fas fa-phone-alt mr-1"></i> {{ __('Voice Call') }}
@@ -151,7 +164,17 @@
                                             </a>
                                         </div>
                                     @endif
-                                    <span class="chat-time">{{ $msg->created_at->format('M d, h:i A') }}</span>
+                                    <span class="chat-time">{{ $msg->created_at->format('M d, h:i A') }}
+                                        <span class="chat-status">
+                                            @if($msg->read_at)
+                                                <i class="fas fa-check-double text-info"></i> Read
+                                            @elseif(! $contactReceiptsEnabled)
+                                                <i class="fas fa-eye-slash"></i> Receipts off
+                                            @else
+                                                <i class="fas fa-check"></i> Delivered
+                                            @endif
+                                        </span>
+                                    </span>
                                 </div>
                             @else
                                 <!-- Received from Staff -->
@@ -357,6 +380,18 @@
             return lastId;
         }
 
+        function receiptStatusHtml(readAt, receiptsEnabled) {
+            if (readAt) return '<i class="fas fa-check-double text-info"></i> Read';
+            if (!receiptsEnabled) return '<i class="fas fa-eye-slash"></i> Receipts off';
+            return '<i class="fas fa-check"></i> Delivered';
+        }
+
+        function applySentStatuses(statuses, receiptsEnabled) {
+            (statuses || []).forEach(function(s) {
+                $(`.chat-bubble[data-msg-id="${s.id}"] .chat-status`).html(receiptStatusHtml(s.read_at, receiptsEnabled));
+            });
+        }
+
         function pollMessages() {
             let lastId = getLastMessageId();
             $.ajax({
@@ -383,11 +418,15 @@
                                 if (msg.file) {
                                     fileHtml = `<div class="mt-1"><a href="${msg.file}" target="_blank" class="text-warning font-weight-bold small text-decoration-none"><i class="fas fa-file-alt mr-1"></i> ${escapeHtml(msg.file_name || 'Attached Document')}</a></div>`;
                                 }
+                                let statusHtml = '';
+                                if (msg.is_sent) {
+                                    statusHtml = `<span class="chat-status">${receiptStatusHtml(msg.read_at, response.receipts_enabled)}</span>`;
+                                }
                                 let bubble = `
                                     <div class="chat-bubble ${bubbleClass}" data-msg-id="${msg.id}">
                                         ${msg.message ? `<div class="chat-text">${escapeHtml(msg.message)}</div>` : ''}
                                         ${fileHtml}
-                                        <span class="chat-time" ${timeStyle}>${msg.created_at}</span>
+                                        <span class="chat-time" ${timeStyle}>${msg.created_at}${statusHtml}</span>
                                     </div>
                                 `;
                                 $('#chat-messages-container').append(bubble);
@@ -397,6 +436,9 @@
                                 }
                             }
                         });
+                        if (response.sent_status) {
+                            applySentStatuses(response.sent_status, !! response.receipts_enabled);
+                        }
                         if (newBubbles && container) {
                             container.scrollTop = container.scrollHeight;
                         }
@@ -407,6 +449,24 @@
 
         // Poll every 3 seconds
         setInterval(pollMessages, 3000);
+
+        $('#adminMyReceiptsBtn').on('click', function() {
+            $.post('{{ route("admin.staff.receipts.toggle") }}', {}, { headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}' } })
+                .done(function(res) {
+                    if (res.success) {
+                        $('#adminMyReceiptsLabel').text(res.enabled ? 'On' : 'Off');
+                    }
+                });
+        });
+
+        $('#adminContactReceiptsBtn').on('click', function() {
+            $.post('{{ route("admin.staff.receipts.contact", $staff->id) }}', {}, { headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}' } })
+                .done(function(res) {
+                    if (res.success) {
+                        $('#adminContactReceiptsLabel').text(res.enabled ? 'On' : 'Off');
+                    }
+                });
+        });
 
         // jQuery AJAX message sending
         let isAdminSubmitting = false;
@@ -460,7 +520,7 @@
                                 <div class="chat-bubble chat-bubble-sent align-self-end" data-msg-id="${response.id}">
                                     ${response.message ? `<div class="chat-text">${escapeHtml(response.message)}</div>` : ''}
                                     ${fileHtml}
-                                    <span class="chat-time">${response.created_at}</span>
+                                    <span class="chat-time">${response.created_at}<span class="chat-status"><i class="fas fa-check"></i> Delivered</span></span>
                                 </div>
                             `;
                             $('#chat-messages-container').append(bubble);

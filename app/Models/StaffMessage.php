@@ -17,6 +17,7 @@ class StaffMessage extends Model
         'sender_id',
         'message',
         'read',
+        'read_at',
         'telegram_message_id',
         'is_telegram_reply',
         'file',
@@ -25,6 +26,7 @@ class StaffMessage extends Model
 
     protected $casts = [
         'read' => 'boolean',
+        'read_at' => 'datetime',
     ];
 
     public function staff()

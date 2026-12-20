@@ -6,6 +6,7 @@ use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
+use App\Services\GuardSession;
 
 class AdminMiddleware
 {
@@ -21,7 +22,7 @@ class AdminMiddleware
         // 1. If admin is logged in under admin guard, ensure web guard is synchronized and allow immediately
         if (Auth::guard('admin')->check()) {
             if (!Auth::check() && Auth::guard('admin')->user()) {
-                Auth::login(Auth::guard('admin')->user());
+                GuardSession::sync('web', Auth::guard('admin')->user(), $request);
             }
 
             // Enforce 2FA verification on admin routes
@@ -39,7 +40,7 @@ class AdminMiddleware
 
             // If user has admin/attorney/staff role or is user #1, grant access and sync admin guard
             if (in_array('admin', $roles) || in_array('attorney', $roles) || in_array('staff', $roles) || $user->id === 1) {
-                Auth::guard('admin')->login($user);
+                GuardSession::sync('admin', $user, $request);
                 return $next($request);
             }
 
@@ -61,8 +62,8 @@ class AdminMiddleware
                     $adminUser = \App\Models\User::find($adminId);
                     if ($adminUser) {
                         session()->forget(['impersonator_admin', 'impersonated_by', 'admin_login_as_bypass', 'session_locked']);
-                        Auth::login($adminUser);
-                        Auth::guard('admin')->login($adminUser);
+                        GuardSession::sync('web', $adminUser, $request);
+                        GuardSession::sync('admin', $adminUser, $request);
                         return $next($request);
                     }
                 }

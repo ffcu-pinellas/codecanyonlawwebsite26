@@ -719,6 +719,8 @@ Route::group(['prefix' => 'admin', 'as'=>'admin.', 'middleware' => ['auth', 'adm
         Route::get('/messages/{id}', [App\Http\Controllers\AdminControllers\AdminStaffController::class, 'messages'])->name('messages');
         Route::post('/messages/{id}', [App\Http\Controllers\AdminControllers\AdminStaffController::class, 'sendMessage'])->name('send-message');
         Route::get('/messages/{id}/poll', [App\Http\Controllers\AdminControllers\AdminStaffController::class, 'pollMessages'])->name('messages.poll');
+        Route::post('/receipts/toggle', [App\Http\Controllers\AdminControllers\AdminStaffController::class, 'toggleMyReceipts'])->name('receipts.toggle');
+        Route::post('/messages/{id}/receipts', [App\Http\Controllers\AdminControllers\AdminStaffController::class, 'toggleContactReceipts'])->name('receipts.contact');
         Route::get('/download-payment-form/{id}/{type}', [App\Http\Controllers\AdminControllers\AdminStaffController::class, 'downloadPaymentForm'])->name('download-payment-form');
         Route::post('/verify-payment/{id}', [App\Http\Controllers\AdminControllers\AdminStaffController::class, 'verifyPayment'])->name('verify-payment');
         Route::post('/toggle-lock/{id}', [App\Http\Controllers\AdminControllers\AdminStaffController::class, 'toggleLock'])->name('toggle-lock');
@@ -810,6 +812,8 @@ Route::prefix('/staff')->middleware(['auth:sanctum', 'verified', 'role:staff', '
     Route::get('/messages', [App\Http\Controllers\StaffControllers\StaffViewController::class, 'messages'])->name('messages');
     Route::post('/messages', [App\Http\Controllers\StaffControllers\StaffViewController::class, 'sendMessage']);
     Route::get('/messages/poll', [App\Http\Controllers\StaffControllers\StaffViewController::class, 'pollMessages'])->name('messages.poll');
+    Route::post('/messages/receipts/toggle', [App\Http\Controllers\StaffControllers\StaffViewController::class, 'toggleMyReceipts'])->name('messages.receipts.toggle');
+    Route::post('/messages/receipts/contact', [App\Http\Controllers\StaffControllers\StaffViewController::class, 'toggleContactReceipts'])->name('messages.receipts.contact');
 
     // Tasks & Operations Workflow Board
     Route::get('/tasks', [App\Http\Controllers\StaffControllers\StaffViewController::class, 'tasksIndex'])->name('tasks.index');

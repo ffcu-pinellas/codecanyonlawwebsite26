@@ -10,7 +10,9 @@ use App\Models\StaffMessage;
 use App\Models\StaffTimeLog;
 use App\Models\StaffTask;
 use App\Models\StaffPayoutRequest;
+use App\Models\ReadReceiptSetting;
 use App\Models\User;
+use App\Services\ReadReceiptService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -428,22 +430,89 @@ class AdminStaffController extends Controller
             $staff = User::role('staff')->findOrFail($id);
             $adminUser = Auth::user();
 
+            $this->markStaffConversationRead($staff, $adminUser);
+
             $messages = StaffMessage::where('staff_user_id', $staff->id)
                 ->where('officer_user_id', $adminUser->id)
                 ->orderBy('created_at', 'asc')
                 ->get();
 
-            StaffMessage::where('staff_user_id', $staff->id)
-                ->where('officer_user_id', $adminUser->id)
-                ->where('sender_id', $staff->id)
-                ->where('read', false)
-                ->update(['read' => true]);
-
             $title = __('Chat with ') . $staff->name;
 
-            return view('backend.pages.staff.messages', compact('staff', 'messages', 'title'));
+            return view('backend.pages.staff.messages', [
+                'staff' => $staff,
+                'messages' => $messages,
+                'title' => $title,
+                'myReceiptsEnabled' => (bool) $adminUser->read_receipts_enabled,
+                'contactReceiptsEnabled' => ReadReceiptService::canShowReceipts($adminUser, $staff),
+            ]);
         } catch (\Throwable $e) {
             return redirect()->back()->with('error', $e->getMessage());
+        }
+    }
+
+    /**
+     * Mark staff-sent messages as read by the officer, recording read_at when receipts are enabled.
+     */
+    protected function markStaffConversationRead(User $staff, User $officer): void
+    {
+        $query = StaffMessage::where('staff_user_id', $staff->id)
+            ->where('officer_user_id', $officer->id)
+            ->where('sender_id', $staff->id)
+            ->where('read', false);
+
+        if (ReadReceiptService::canShowReceipts($staff, $officer)) {
+            $query->update(['read' => true, 'read_at' => now()]);
+        } else {
+            $query->update(['read' => true]);
+        }
+    }
+
+    /**
+     * Toggle the current administrator's global read-receipt preference.
+     */
+    public function toggleMyReceipts(Request $request)
+    {
+        try {
+            $user = Auth::user();
+            $user->read_receipts_enabled = ! $user->read_receipts_enabled;
+            $user->save();
+
+            return response()->json(['success' => true, 'enabled' => (bool) $user->read_receipts_enabled]);
+        } catch (\Throwable $e) {
+            return response()->json(['success' => false, 'error' => $e->getMessage()], 500);
+        }
+    }
+
+    /**
+     * Toggle whether the current administrator sees read receipts from a specific staff member.
+     */
+    public function toggleContactReceipts(Request $request, $id)
+    {
+        try {
+            $staff = User::role('staff')->findOrFail($id);
+            $admin = Auth::user();
+
+            $setting = ReadReceiptSetting::where('sender_id', $admin->id)
+                ->where('recipient_id', $staff->id)
+                ->first();
+
+            if ($setting) {
+                $setting->enabled = ! $setting->enabled;
+                $setting->save();
+                $enabled = (bool) $setting->enabled;
+            } else {
+                ReadReceiptSetting::create([
+                    'sender_id' => $admin->id,
+                    'recipient_id' => $staff->id,
+                    'enabled' => false,
+                ]);
+                $enabled = false;
+            }
+
+            return response()->json(['success' => true, 'enabled' => $enabled]);
+        } catch (\Throwable $e) {
+            return response()->json(['success' => false, 'error' => $e->getMessage()], 500);
         }
     }
 
@@ -773,18 +842,13 @@ class AdminStaffController extends Controller
             $adminUser = Auth::user();
             $lastId = intval($request->get('last_id', 0));
 
+            $this->markStaffConversationRead($staff, $adminUser);
+
             $newMessages = StaffMessage::where('staff_user_id', $staff->id)
                 ->where('officer_user_id', $adminUser->id)
                 ->where('id', '>', $lastId)
                 ->orderBy('id', 'asc')
                 ->get();
-
-            // Mark received messages as read
-            StaffMessage::where('staff_user_id', $staff->id)
-                ->where('officer_user_id', $adminUser->id)
-                ->where('sender_id', $staff->id)
-                ->where('read', false)
-                ->update(['read' => true]);
 
             $data = [];
             foreach ($newMessages as $msg) {
@@ -795,15 +859,32 @@ class AdminStaffController extends Controller
                     'message' => $msg->message,
                     'file' => $msg->file,
                     'file_name' => $msg->file_name,
-                    'created_at' => $msg->created_at->format('M d, h:i A')
+                    'created_at' => $msg->created_at->format('M d, h:i A'),
+                    'read' => (bool) $msg->read,
+                    'read_at' => $msg->read_at ? $msg->read_at->toIso8601String() : null,
                 ];
             }
+
+            $sentStatus = StaffMessage::where('staff_user_id', $staff->id)
+                ->where('officer_user_id', $adminUser->id)
+                ->where('sender_id', $adminUser->id)
+                ->orderBy('id', 'desc')
+                ->limit(100)
+                ->get()
+                ->map(fn($msg) => [
+                    'id' => $msg->id,
+                    'read_at' => $msg->read_at ? $msg->read_at->toIso8601String() : null,
+                ])
+                ->values();
 
             $staffTyping = \Illuminate\Support\Facades\Cache::get("typing_draft_staff_{$staff->id}");
 
             return response()->json([
-                'success' => true, 
+                'success' => true,
                 'messages' => $data,
+                'sent_status' => $sentStatus,
+                'receipts_enabled' => ReadReceiptService::canShowReceipts($adminUser, $staff),
+                'my_receipts_enabled' => (bool) $adminUser->read_receipts_enabled,
                 'staff_typing' => $staffTyping,
             ]);
         } catch (\Throwable $e) {

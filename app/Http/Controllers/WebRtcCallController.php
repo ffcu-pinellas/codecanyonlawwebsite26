@@ -697,7 +697,7 @@ class WebRtcCallController extends Controller
                     'user_id' => $callData['caller_id'],
                     'text' => $msgText,
                     'message' => $msgText,
-                    'read' => true,
+                    'read' => false,
                 ]);
             }
         } elseif (!empty($callData['recipient_id'])) {
@@ -706,7 +706,7 @@ class WebRtcCallController extends Controller
                 'officer_user_id' => $callData['caller_id'],
                 'sender_id' => $callData['caller_id'],
                 'message' => $msgText,
-                'read' => true,
+                'read' => false,
             ]);
         }
 

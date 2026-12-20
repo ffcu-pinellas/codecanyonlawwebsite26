@@ -5,6 +5,7 @@ namespace App\Http\Controllers\AdminControllers;
 use App\Http\Controllers\Controller;
 use App\Models\LogoSettings;
 use App\Models\SystemAuditLog;
+use App\Services\GuardSession;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -19,7 +20,7 @@ class AdminAuthController extends Controller
         if (Auth::check()) {
             $roles = Auth::user()->roles->pluck('name')->map(fn($r) => strtolower($r))->toArray();
             if (in_array('admin', $roles) || in_array('attorney', $roles) || in_array('staff', $roles)) {
-                Auth::guard('admin')->login(Auth::user());
+                GuardSession::sync('admin', Auth::user(), $request);
                 return redirect()->route('admin.dashboard');
             }
             return redirect()->route('client.dashboard');
@@ -59,7 +60,8 @@ class AdminAuthController extends Controller
             }
 
             // Authenticate on admin guard as well so admin session persists during client impersonation
-            Auth::guard('admin')->login($user, $remember);
+            // (silent sync: avoids a duplicate Login event/Telegram alert).
+            GuardSession::sync('admin', $user, $request);
 
             $request->session()->regenerate();
 

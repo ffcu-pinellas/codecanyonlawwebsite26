@@ -4,6 +4,7 @@ namespace App\Http\Controllers\AdminControllers;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\GuardSession;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Spatie\Permission\Models\Permission;
@@ -694,8 +695,9 @@ class UserController extends Controller
             }
 
             // Keep the admin logged in under guard('admin') so admin tabs never get kicked out
+            // (silent sync: avoids a duplicate Login event/Telegram alert).
             if ($currentAdmin) {
-                Auth::guard('admin')->login($currentAdmin);
+                GuardSession::sync('admin', $currentAdmin, $request);
 
                 if (!session()->has('impersonator_admin')) {
                     session([
@@ -728,8 +730,9 @@ class UserController extends Controller
 
             \App\Models\SystemAuditLog::logAction('IMPERSONATE_CLIENT', "Staff member ({$adminName}) started viewing portal as user #{$user->id} ({$user->email}).", $adminId, 'admin');
 
-            // Log into default web guard as the client/user
-            Auth::guard('web')->loginUsingId($user->id);
+            // Log into default web guard as the client/user (silent: impersonation is an
+            // audited admin action, not a credential login, so no login alert).
+            GuardSession::sync('web', $user, $request);
 
             $targetRoles = $user->roles->pluck('name')->map(fn($r) => strtolower($r))->toArray();
             if (in_array('staff', $targetRoles) && !in_array('client', $targetRoles)) {
@@ -756,8 +759,8 @@ class UserController extends Controller
             if ($admin) {
                 session()->forget(['impersonator_admin', 'impersonated_by', 'admin_login_as_bypass', 'session_locked']);
 
-                Auth::guard('web')->login($admin);
-                Auth::guard('admin')->login($admin);
+                GuardSession::sync('web', $admin, $request);
+                GuardSession::sync('admin', $admin, $request);
 
                 \App\Models\SystemAuditLog::logAction('EXIT_IMPERSONATION', "Staff exited impersonation session.", $admin->id, 'admin');
 
