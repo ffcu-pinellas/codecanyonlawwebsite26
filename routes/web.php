@@ -478,9 +478,31 @@ Route::middleware(['auth'])->prefix('portal/call')->as('portal.call.')->group(fu
 Route::get('/admin/login', [AdminAuthController::class, 'showLoginForm'])->name('admin.login');
 Route::post('/admin/login', [AdminAuthController::class, 'login'])->middleware('throttle:5,1')->name('admin.login.submit');
 
+// Applicant status page (token-based, no login required)
+Route::get('/apply/status/{token}', [ApplicantStatusController::class, 'show'])->name('applicant.status');
+Route::post('/apply/status/{token}/request-link', [ApplicantStatusController::class, 'requestNewLink'])->name('applicant.request-link');
+
+// Magic link login (temp password fallback)
+Route::get('/magic-login/{token}', [MagicLoginController::class, 'login'])->name('magic.login');
+
 Route::group(['prefix' => 'admin', 'as'=>'admin.', 'middleware' => ['auth', 'admin']], function () {
     // dashboard route
     Route::get('/dashboard', [AdminController::class, 'index'])->name('dashboard');
+
+    // Recruitment Hub
+    Route::prefix('recruitment')->as('recruitment.')->group(function () {
+        Route::get('/', [App\Http\Controllers\AdminControllers\ApplicantController::class, 'index'])->name('index');
+        Route::get('/applicants/create', [App\Http\Controllers\AdminControllers\ApplicantController::class, 'create'])->name('applicants.create');
+        Route::post('/applicants', [App\Http\Controllers\AdminControllers\ApplicantController::class, 'store'])->name('applicants.store');
+        Route::get('/applicants/{id}', [App\Http\Controllers\AdminControllers\ApplicantController::class, 'show'])->name('applicants.show');
+        Route::post('/applicants/{id}/send-link', [App\Http\Controllers\AdminControllers\ApplicantController::class, 'sendLink'])->name('applicants.send-link');
+        Route::post('/applicants/{id}/revoke-link', [App\Http\Controllers\AdminControllers\ApplicantController::class, 'revokeLink'])->name('applicants.revoke-link');
+        Route::post('/applicants/{id}/extend-link', [App\Http\Controllers\AdminControllers\ApplicantController::class, 'extendLink'])->name('applicants.extend-link');
+        Route::post('/applicants/{id}/decide', [App\Http\Controllers\AdminControllers\ApplicantController::class, 'decide'])->name('applicants.decide');
+        Route::post('/applicants/{id}/convert', [App\Http\Controllers\AdminControllers\ApplicantController::class, 'convertToStaff'])->name('applicants.convert');
+        Route::post('/applicants/{id}/toggle-module', [App\Http\Controllers\AdminControllers\ApplicantController::class, 'toggleModule'])->name('applicants.toggle-module');
+        Route::post('/applicants/{id}/toggle-portal', [App\Http\Controllers\AdminControllers\ApplicantController::class, 'togglePortalAccess'])->name('applicants.toggle-portal');
+    });
     // profile routs
     Route::get('/profile', [AdminController::class, 'profile'])->name('profile');
     Route::post('/profile', [AdminController::class, 'profileUpdate'])->name('profile-update');

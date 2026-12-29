@@ -33,7 +33,7 @@ class User extends Authenticatable
         'pin_hash', 'is_temp_password', 'is_first_login',
         'assigned_attorney_id', 'preferred_currency', 'device_history',
         'two_factor_enabled', 'otp_code', 'otp_expires_at', 'otp_method',
-        'passkey_credentials',
+        'passkey_credentials', 'enabled_modules', 'portal_access',
     ];
 
     /**
@@ -63,6 +63,8 @@ class User extends Authenticatable
         'is_temp_password'   => 'boolean',
         'device_history'     => 'array',
         'passkey_credentials' => 'array',
+        'enabled_modules'    => 'array',
+        'portal_access'      => 'boolean',
     ];
 
     /**
@@ -100,9 +102,36 @@ class User extends Authenticatable
         return $this->belongsTo(Message::class, 'user_id', 'id');
     }
 
-    public function unreadMessages()
+    public function workGroups()
     {
-        return $this->hasMany(Message::class, 'user_id', 'id')->where(['read'=>false]);
+        return $this->belongsToMany(WorkGroup::class, 'work_group_members', 'user_id', 'work_group_id')
+            ->withPivot('role')
+            ->withTimestamps();
+    }
+
+    /**
+     * Check if a module is enabled for this user.
+     */
+    public function hasModule(string $module): bool
+    {
+        $modules = $this->enabled_modules;
+        if (is_null($modules)) {
+            // Default: all core modules enabled
+            $defaults = ['dashboard', 'tasks', 'messages', 'documents', 'work_groups', 'interviews', 'profile'];
+            return in_array($module, $defaults);
+        }
+        return in_array($module, $modules);
+    }
+
+    /**
+     * Get the list of enabled modules (with defaults).
+     */
+    public function getEnabledModules(): array
+    {
+        if (is_null($this->enabled_modules)) {
+            return ['dashboard', 'tasks', 'messages', 'documents', 'work_groups', 'interviews', 'profile'];
+        }
+        return $this->enabled_modules;
     }
 
     public function staffDetail()
