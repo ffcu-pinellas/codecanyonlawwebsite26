@@ -210,6 +210,24 @@
                     </ul>
                 </li>
 
+                <!-- RECRUITMENT HUB -->
+                @role('admin')
+                <li class="nav-item has-dropdown {{ request()->is('admin/recruitment*') || request()->is('admin/message-hub*') ? 'active' : '' }}">
+                    <a href="javascript:void(0);" class="nav-link">
+                        <i class="fas fa-user-plus text-warning"></i>
+                        <span class="link-text">{{ __('Recruitment Hub') }}</span>
+                        <span class="badge badge-md"><span class="material-icons h6">chevron_right</span></span>
+                    </a>
+                    <ul class="dropdown-list">
+                        <li><a href="{{ route('admin.recruitment.index') }}" class="nav-link"><i class="material-icons">chevron_right</i> <span class="link-text">{{ __('Applicants') }}</span></a></li>
+                        <li><a href="{{ route('admin.recruitment.interviews.index') }}" class="nav-link"><i class="material-icons">chevron_right</i> <span class="link-text">{{ __('Interviews') }}</span></a></li>
+                        <li><a href="{{ route('admin.recruitment.decisions.index') }}" class="nav-link"><i class="material-icons">chevron_right</i> <span class="link-text">{{ __('Decisions') }}</span></a></li>
+                        <li><a href="{{ route('admin.recruitment.onboarding.index') }}" class="nav-link"><i class="material-icons">chevron_right</i> <span class="link-text">{{ __('Onboarding') }}</span></a></li>
+                        <li><a href="{{ route('admin.message-hub.index') }}" class="nav-link"><i class="material-icons">chevron_right</i> <span class="link-text">{{ __('Message Hub') }}</span></a></li>
+                    </ul>
+                </li>
+                @endrole
+
                 <!-- 6. STAFF & ATTORNEYS -->
                 @role('admin')
                 <li class="nav-item has-dropdown {{ (request()->is('admin/staff*') || request()->is('admin/attorney*') || request()->is('admin/designation*')) ? 'active' : '' }}">
