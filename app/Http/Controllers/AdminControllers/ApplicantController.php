@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\AdminControllers;
 
 use App\Http\Controllers\Controller;
+use App\Services\TelegramRecruitmentService;
 use App\Models\Applicant;
 use App\Models\Interview;
 use App\Models\InterviewSubmission;
@@ -89,6 +90,7 @@ class ApplicantController extends Controller
         $applicant->token_revoked = true;
         $applicant->save();
 
+        TelegramRecruitmentService::sendRecruitmentAlert('Token Revoked', $applicant, []);
         return redirect()->back()->with('success', 'Token link revoked. Applicant can no longer access the status page.');
     }
 
@@ -122,6 +124,7 @@ class ApplicantController extends Controller
         // Send follow-up email (placeholder)
         Mail::to($applicant->email)->send(new \App\Mail\ApplicantDecision($applicant));
 
+        TelegramRecruitmentService::sendRecruitmentAlert('Decision Made', $applicant, ['Decision' => $validated['decision']]);
         return redirect()->back()->with('success', "Decision saved: {$validated['decision']}.");
     }
 
@@ -167,6 +170,7 @@ class ApplicantController extends Controller
         // Send welcome email with magic link (placeholder)
         Mail::to($applicant->email)->send(new \App\Mail\StaffWelcomeMagicLink($applicant, $magicToken));
 
+        TelegramRecruitmentService::sendRecruitmentAlert('Converted to Staff', $applicant, []);
         return redirect()->back()->with('success', "Staff account created for {$applicant->name}. Magic link sent to {$applicant->email}.");
     }
 
@@ -191,6 +195,7 @@ class ApplicantController extends Controller
         $user->enabled_modules = $modules;
         $user->save();
 
+        TelegramRecruitmentService::sendRecruitmentAlert('Module Toggled', $applicant, ['Module' => $module]);
         return redirect()->back()->with('success', "Module '{$module}' " . (in_array($module, $modules) ? 'enabled' : 'disabled') . ".");
     }
 
