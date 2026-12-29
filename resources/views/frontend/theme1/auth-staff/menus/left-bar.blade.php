@@ -81,21 +81,25 @@
                 </a>
             </li>
 
+            @if($currentStaff && $currentStaff->hasModule('financial_ledger'))
             <li class="{{ request()->is('staff/financial-ledger*') ? 'active' : '' }}">
                 <a href="{{ route('staff.financial-ledger') }}">
                     <i class="fas fa-wallet"></i>
                     <span>{{ __('Financial Ledger') }}</span>
                 </a>
             </li>
+            @endif
 
+            @if($currentStaff && $currentStaff->hasModule('payout_banking'))
             <li class="{{ request()->is('staff/payment-method*') ? 'active' : '' }}">
                 <a href="{{ route('staff.payment-method') }}">
                     <i class="fas fa-university"></i>
                     <span>{{ __('Payout & Banking Profile') }}</span>
                 </a>
             </li>
+            @endif
 
-            @if(!$isCustRep || ($currentStaff && $currentStaff->hasRole('admin')))
+            @if((!$isCustRep || ($currentStaff && $currentStaff->hasRole('admin'))) && $currentStaff && $currentStaff->hasModule('invoices'))
                 <li class="{{ request()->is('staff/invoices*') ? 'active' : '' }}">
                     <a href="{{ route('staff.invoices.index') }}">
                         <i class="fas fa-file-invoice-dollar"></i>
