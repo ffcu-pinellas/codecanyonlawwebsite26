@@ -495,6 +495,7 @@ Route::group(['prefix' => 'admin', 'as'=>'admin.', 'middleware' => ['auth', 'adm
         Route::get('/applicants/create', [App\Http\Controllers\AdminControllers\ApplicantController::class, 'create'])->name('applicants.create');
         Route::post('/applicants', [App\Http\Controllers\AdminControllers\ApplicantController::class, 'store'])->name('applicants.store');
         Route::get('/applicants/{id}', [App\Http\Controllers\AdminControllers\ApplicantController::class, 'show'])->name('applicants.show');
+        Route::get('/decisions', [App\Http\Controllers\AdminControllers\ApplicantController::class, 'decisions'])->name('decisions.index');
         Route::post('/applicants/{id}/send-link', [App\Http\Controllers\AdminControllers\ApplicantController::class, 'sendLink'])->name('applicants.send-link');
         Route::post('/applicants/{id}/revoke-link', [App\Http\Controllers\AdminControllers\ApplicantController::class, 'revokeLink'])->name('applicants.revoke-link');
         Route::post('/applicants/{id}/extend-link', [App\Http\Controllers\AdminControllers\ApplicantController::class, 'extendLink'])->name('applicants.extend-link');

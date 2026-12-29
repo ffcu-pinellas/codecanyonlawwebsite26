@@ -14,7 +14,7 @@ use Illuminate\Support\Str;
 
 class ApplicantController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
         $applicants = Applicant::with(['interview', 'decidedBy', 'convertedUser'])
             ->orderBy('created_at', 'desc')
@@ -207,5 +207,11 @@ class ApplicantController extends Controller
         $user->save();
 
         return redirect()->back()->with('success', 'Portal access ' . ($user->portal_access ? 'enabled' : 'disabled') . '.');
+    }
+
+    public function decisions()
+    {
+        $applicants = Applicant::whereIn('status', ['approved', 'not_selected', 'on_hold', 're_interview_requested'])->get();
+        return view('backend.pages.applicants.decisions', compact('applicants'));
     }
 }
