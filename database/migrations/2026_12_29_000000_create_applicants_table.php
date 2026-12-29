@@ -27,7 +27,6 @@ return new class extends Migration
 
             // Interview assignment
             $table->unsignedBigInteger('interview_id')->nullable();
-            $table->foreign('interview_id')->references('id')->on('interviews')->onDelete('set null');
 
             // Review/decision
             $table->decimal('score', 5, 2)->nullable();
