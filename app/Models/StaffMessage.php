@@ -16,6 +16,7 @@ class StaffMessage extends Model
         'officer_user_id',
         'sender_id',
         'message',
+        'department',
         'read',
         'read_at',
         'telegram_message_id',

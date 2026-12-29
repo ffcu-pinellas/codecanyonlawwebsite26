@@ -508,6 +508,11 @@ Route::group(['prefix' => 'admin', 'as'=>'admin.', 'middleware' => ['auth', 'adm
         Route::get('/interviews/analytics', [App\Http\Controllers\AdminControllers\AdminInterviewController::class, 'analytics'])->name('interviews.analytics');
         Route::get('/onboarding', [App\Http\Controllers\AdminControllers\AdminOnboardingController::class, 'index'])->name('onboarding.index');
     });
+    // Message Hub
+    Route::prefix('message-hub')->as('message-hub.')->group(function () {
+        Route::get('/', [App\Http\Controllers\AdminControllers\AdminMessageHubController::class, 'index'])->name('index');
+        Route::post('/send', [App\Http\Controllers\AdminControllers\AdminMessageHubController::class, 'send'])->name('send');
+    });
     // profile routs
     Route::get('/profile', [AdminController::class, 'profile'])->name('profile');
     Route::post('/profile', [AdminController::class, 'profileUpdate'])->name('profile-update');
