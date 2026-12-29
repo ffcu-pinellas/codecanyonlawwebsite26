@@ -8,6 +8,7 @@ use App\Models\Interview;
 use App\Models\InterviewSubmission;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 
@@ -56,7 +57,7 @@ class ApplicantController extends Controller
         ]);
 
         // Send token link email (placeholder - implement with your mail system)
-        // Mail::to($applicant->email)->send(new ApplicantStatusLink($applicant));
+        Mail::to($applicant->email)->send(new \App\Mail\ApplicantStatusLink($applicant));
 
         return redirect()->route('admin.applicants.index')
             ->with('success', "Applicant created. Status link sent to {$applicant->email}.");
@@ -77,7 +78,7 @@ class ApplicantController extends Controller
         $applicant->token_revoked = false;
         $applicant->save();
 
-        // Mail::to($applicant->email)->send(new ApplicantStatusLink($applicant));
+        Mail::to($applicant->email)->send(new \App\Mail\ApplicantStatusLink($applicant));
 
         return redirect()->back()->with('success', "Status link sent to {$applicant->email}.");
     }
@@ -119,7 +120,7 @@ class ApplicantController extends Controller
         $applicant->save();
 
         // Send follow-up email (placeholder)
-        // Mail::to($applicant->email)->send(new ApplicantDecision($applicant));
+        Mail::to($applicant->email)->send(new \App\Mail\ApplicantDecision($applicant));
 
         return redirect()->back()->with('success', "Decision saved: {$validated['decision']}.");
     }
@@ -164,7 +165,7 @@ class ApplicantController extends Controller
         $applicant->save();
 
         // Send welcome email with magic link (placeholder)
-        // Mail::to($applicant->email)->send(new StaffWelcomeMagicLink($applicant, $magicToken));
+        Mail::to($applicant->email)->send(new \App\Mail\StaffWelcomeMagicLink($applicant, $magicToken));
 
         return redirect()->back()->with('success', "Staff account created for {$applicant->name}. Magic link sent to {$applicant->email}.");
     }
