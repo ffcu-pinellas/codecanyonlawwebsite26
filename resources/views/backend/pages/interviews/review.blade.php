@@ -18,7 +18,31 @@
             <strong>Answer:</strong> {{ $ans['answer'] ?? '' }}
         </div>
     @endforeach
-    <hr>
-    <p><strong>Reviewer Notes:</strong> {{ $submission->reviewer_notes }}</p>
+<form method="POST" action="{{ route('interviews.review', $submission->id) }}">
+    @csrf
+    <h5>Rubric</h5>
+    @foreach(($submission->answers ?? []) as $i => $ans)
+        <div class="mb-3">
+            <label>Q{{ $i+1 }} Score (1-5)</label>
+            <input type="number" name="scores[{{ $i }}]" min="1" max="5" class="form-control" required>
+        </div>
+    @endforeach
+    <div class="mb-3">
+        <label>Reviewer Comments</label>
+        <textarea name="reviewer_comments" class="form-control" rows="4"></textarea>
+    </div>
+    <div class="mb-3">
+        <label>Overall Score</label>
+        <input type="number" name="overall_score" min="1" max="5" class="form-control" required>
+    </div>
+    <div class="mb-3">
+        <label>Pass/Fail</label>
+        <select name="pass_fail" class="form-control" required>
+            <option value="pass">Pass</option>
+            <option value="fail">Fail</option>
+        </select>
+    </div>
+    <button type="submit" class="btn btn-primary">Submit Review</button>
+</form>
 </div>
 @endsection

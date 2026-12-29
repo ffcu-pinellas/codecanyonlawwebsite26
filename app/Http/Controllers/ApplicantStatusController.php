@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Applicant;
 use App\Models\Interview;
+use App\Models\InterviewSubmission;
 use App\Services\TelegramRecruitmentService;
 use Illuminate\Http\Request;
 

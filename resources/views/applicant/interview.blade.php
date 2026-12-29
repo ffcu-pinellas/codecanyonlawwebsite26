@@ -1,5 +1,6 @@
 @php
   $questions = $interview->questions ?? ($template->questions ?? []);
+  $draftKey = 'interview_draft_' . ($interview->id ?? $token);
 @endphp
 <!DOCTYPE html>
 <html>
@@ -18,48 +19,150 @@
     </div>
   @endforeach
   <input type="hidden" name="tab_switches" id="ts" value="0">
-  <button type="submit">Submit</button>
+  <button type="submit" id="submitBtn">Submit</button>
 </form>
 <script>
-let tabSwitches=0;
-document.addEventListener('visibilitychange',()=>{ if(document.hidden){ tabSwitches++; document.getElementById('ts').value=tabSwitches; }});
-// disable copy/paste
-document.addEventListener('copy',e=>e.preventDefault());
-document.addEventListener('paste',e=>e.preventDefault());
-document.addEventListener('contextmenu',e=>e.preventDefault());
+const qs = @json($questions);
+const draftKey = @json($draftKey);
+const submitUrl = @json(route('applicant.interview.submit', $token));
+const statusUrl = @json('/apply/status/' . $token);
+const csrfToken = @json(csrf_token());
 
-const qs=@json($questions);
-let timers=[];
-qs.forEach((q,i)=>{
-  let mins=q.minutes||5;
-  let sec=mins*60;
-  const el=document.getElementById('t'+i);
-  const iv=setInterval(()=>{
-    sec--;
-    const m=Math.floor(sec/60),s=sec%60;
-    el.textContent=m+':'+(s<10?'0':'')+s;
-    if(sec<=0){ clearInterval(iv); autoSubmit(); }
-  },1000);
-  timers.push(iv);
-});
-// localStorage draft
-const key='interview_draft_{{ $token }}';
-function saveDraft(){ const d={}; qs.forEach((q,i)=>{ d[i]=document.getElementById('a'+i).value; }); d.ts=tabSwitches; localStorage.setItem(key,JSON.stringify(d)); }
-setInterval(saveDraft,5000);
-try{ const d=JSON.parse(localStorage.getItem(key)||'null'); if(d){ qs.forEach((q,i)=>{ if(d[i]) document.getElementById('a'+i).value=d[i]; }); tabSwitches=d.ts||0; document.getElementById('ts').value=tabSwitches; } }catch(e){}
+let tabSwitches = 0;
+let submitting = false;
+let submitted = false;
+let saveTimer = null;
 
-function autoSubmit(){ submitForm(); }
-function submitForm(){
-  const fd=new FormData(document.getElementById('ivForm'));
-  const answers={};
-  qs.forEach((q,i)=>{ answers[i]=document.getElementById('a'+i).value; });
-  fetch('{{ route("applicant.interview.submit",$token) }}',{
-    method:'POST',
-    headers:{'Content-Type':'application/json','X-CSRF-TOKEN':'{{ csrf_token() }}'},
-    body:JSON.stringify({answers:answers,tab_switches:tabSwitches})
-  }).then(r=>r.json()).then(d=>{ localStorage.removeItem(key); alert('Submitted: '+d.pass_fail); window.location='/apply/status/{{ $token }}'; });
+function formatTime(totalSeconds) {
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return minutes + ':' + String(seconds).padStart(2, '0');
 }
-document.getElementById('ivForm').addEventListener('submit',e=>{ e.preventDefault(); submitForm(); });
+
+function collectAnswers() {
+  const answers = {};
+  qs.forEach((q, i) => {
+    const el = document.getElementById('a' + i);
+    answers[i] = el ? el.value : '';
+  });
+  return answers;
+}
+
+function saveDraft() {
+  try {
+    localStorage.setItem(draftKey, JSON.stringify({
+      answers: collectAnswers(),
+      tab_switches: tabSwitches,
+      saved_at: Date.now()
+    }));
+  } catch (e) {}
+}
+
+function restoreDraft() {
+  try {
+    const raw = localStorage.getItem(draftKey);
+    if (!raw) return;
+    const draft = JSON.parse(raw);
+    if (draft && draft.answers) {
+      qs.forEach((q, i) => {
+        const el = document.getElementById('a' + i);
+        if (el && typeof draft.answers[i] === 'string') el.value = draft.answers[i];
+      });
+    }
+    if (draft && Number.isInteger(draft.tab_switches)) {
+      tabSwitches = draft.tab_switches;
+      document.getElementById('ts').value = tabSwitches;
+    }
+  } catch (e) {}
+}
+
+async function submitForm() {
+  if (submitting || submitted) return;
+  submitting = true;
+  const btn = document.getElementById('submitBtn');
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = 'Submitting...';
+  }
+  try {
+    const response = await fetch(submitUrl, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+        'X-CSRF-TOKEN': csrfToken
+      },
+      body: JSON.stringify({ answers: collectAnswers(), tab_switches: tabSwitches })
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || 'Submission failed');
+    submitted = true;
+    try { localStorage.removeItem(draftKey); } catch (e) {}
+    alert('Submitted: ' + (data.pass_fail || 'unknown'));
+    window.location = statusUrl;
+  } catch (e) {
+    submitting = false;
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = 'Submit';
+    }
+    alert('Could not submit. Please try again.');
+  }
+}
+
+function startQuestionTimer(i, totalSeconds) {
+  const el = document.getElementById('t' + i);
+  const deadline = Date.now() + totalSeconds * 1000;
+  let finished = false;
+  let intervalId = null;
+
+  function tick() {
+    if (finished) return;
+    const remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+    if (el) el.textContent = formatTime(remaining);
+    if (remaining <= 0) {
+      finished = true;
+      if (intervalId !== null) clearInterval(intervalId);
+      if (!submitting) submitForm();
+    }
+  }
+
+  intervalId = setInterval(tick, 500);
+  tick();
+  return intervalId;
+}
+
+restoreDraft();
+
+qs.forEach((q, i) => {
+  const minutes = Number(q.minutes) > 0 ? Math.round(Number(q.minutes)) : 5;
+  startQuestionTimer(i, minutes * 60);
+});
+
+document.addEventListener('input', () => {
+  if (saveTimer) clearTimeout(saveTimer);
+  saveTimer = setTimeout(saveDraft, 500);
+});
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    tabSwitches += 1;
+    document.getElementById('ts').value = tabSwitches;
+    saveDraft();
+  }
+});
+
+window.addEventListener('pagehide', saveDraft);
+
+['copy', 'cut', 'paste'].forEach((event) => {
+  document.addEventListener(event, (e) => e.preventDefault());
+});
+document.addEventListener('contextmenu', (e) => e.preventDefault());
+
+document.getElementById('ivForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  submitForm();
+});
 </script>
 </body>
 </html>
