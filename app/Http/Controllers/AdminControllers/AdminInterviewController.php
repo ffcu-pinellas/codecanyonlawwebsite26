@@ -22,4 +22,14 @@ class AdminInterviewController extends Controller
         $submission = InterviewSubmission::with('applicant', 'interview', 'interview.template')->findOrFail($id);
         return view('backend.pages.interviews.review', compact('submission'));
     }
+
+    public function analytics()
+    {
+        $subs = InterviewSubmission::all();
+        $total = $subs->count();
+        $passed = $subs->where('pass_fail', 'pass')->count();
+        $failed = $subs->where('pass_fail', 'fail')->count();
+        $avg = $subs->avg('score') ?? 0;
+        return view('backend.pages.interviews.analytics', compact('total', 'passed', 'failed', 'avg'));
+    }
 }
