@@ -502,6 +502,7 @@ Route::group(['prefix' => 'admin', 'as'=>'admin.', 'middleware' => ['auth', 'adm
         Route::post('/applicants/{id}/convert', [App\Http\Controllers\AdminControllers\ApplicantController::class, 'convertToStaff'])->name('applicants.convert');
         Route::post('/applicants/{id}/toggle-module', [App\Http\Controllers\AdminControllers\ApplicantController::class, 'toggleModule'])->name('applicants.toggle-module');
         Route::post('/applicants/{id}/toggle-portal', [App\Http\Controllers\AdminControllers\ApplicantController::class, 'togglePortalAccess'])->name('applicants.toggle-portal');
+        Route::get('/interviews', [App\Http\Controllers\AdminControllers\AdminInterviewController::class, 'index'])->name('interviews.index');
     });
     // profile routs
     Route::get('/profile', [AdminController::class, 'profile'])->name('profile');
