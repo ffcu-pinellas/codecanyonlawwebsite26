@@ -60,7 +60,7 @@ class ApplicantController extends Controller
         // Send token link email (placeholder - implement with your mail system)
         Mail::to($applicant->email)->send(new \App\Mail\ApplicantStatusLink($applicant));
 
-        return redirect()->route('admin.applicants.index')
+        return redirect()->route('admin.recruitment.index')
             ->with('success', "Applicant created. Status link sent to {$applicant->email}.");
     }
 
