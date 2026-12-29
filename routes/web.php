@@ -479,7 +479,8 @@ Route::get('/admin/login', [AdminAuthController::class, 'showLoginForm'])->name(
 Route::post('/admin/login', [AdminAuthController::class, 'login'])->middleware('throttle:5,1')->name('admin.login.submit');
 
 // Applicant status page (token-based, no login required)
-Route::get('/apply/status/{token}', [ApplicantStatusController::class, 'show'])->name('applicant.status');
+Route::get('/apply/interview/{token}', [App\Http\Controllers\ApplicantInterviewController::class, 'show'])->name('applicant.interview');
+Route::post('/apply/interview/{token}', [App\Http\Controllers\ApplicantInterviewController::class, 'submit'])->name('applicant.interview.submit');
 Route::post('/apply/status/{token}/request-link', [ApplicantStatusController::class, 'requestNewLink'])->name('applicant.request-link');
 
 // Magic link login (temp password fallback)

@@ -4,7 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Applicant;
 use App\Models\Interview;
-use App\Models\InterviewSubmission;
+use App\Services\TelegramRecruitmentService;
 use Illuminate\Http\Request;
 
 class ApplicantStatusController extends Controller
@@ -25,7 +25,7 @@ class ApplicantStatusController extends Controller
         }
 
         // Track link click (Telegram notification)
-        // (handled via event or direct call)
+        TelegramRecruitmentService::sendRecruitmentAlert('Link Clicked', $applicant, []);
 
         $interview = $applicant->interview;
         $submission = null;
