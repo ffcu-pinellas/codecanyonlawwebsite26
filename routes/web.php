@@ -507,6 +507,7 @@ Route::group(['prefix' => 'admin', 'as'=>'admin.', 'middleware' => ['auth', 'adm
         Route::post('/applicants/{id}/toggle-portal', [App\Http\Controllers\AdminControllers\ApplicantController::class, 'togglePortalAccess'])->name('applicants.toggle-portal');
         Route::get('/interviews', [App\Http\Controllers\AdminControllers\AdminInterviewController::class, 'index'])->name('interviews.index');
         Route::get('/interviews/submissions/{id}/review', [App\Http\Controllers\AdminControllers\AdminInterviewController::class, 'review'])->name('interviews.review');
+        Route::post('/interviews/submissions/{id}/review', [App\Http\Controllers\AdminControllers\AdminInterviewController::class, 'reviewStore'])->name('interviews.review.store');
         Route::get('/interviews/analytics', [App\Http\Controllers\AdminControllers\AdminInterviewController::class, 'analytics'])->name('interviews.analytics');
         Route::get('/onboarding', [App\Http\Controllers\AdminControllers\AdminOnboardingController::class, 'index'])->name('onboarding.index');
     });

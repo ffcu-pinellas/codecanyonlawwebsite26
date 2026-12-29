@@ -23,6 +23,21 @@ class AdminInterviewController extends Controller
         return view('backend.pages.interviews.review', compact('submission'));
     }
 
+    public function reviewStore(Request $request, $id)
+    {
+        $submission = InterviewSubmission::findOrFail($id);
+        $submission->scores = $request->input('scores', []);
+        $submission->reviewer_notes = $request->input('reviewer_comments');
+        $submission->score = $request->input('overall_score');
+        $submission->pass_fail = $request->input('pass_fail', $submission->pass_fail);
+        $submission->reviewed_by = \Illuminate\Support\Facades\Auth::id();
+        $submission->reviewed_at = now();
+        $submission->status = 'reviewed';
+        $submission->save();
+
+        return redirect()->route('admin.recruitment.interviews.index')->with('success', 'Review saved.');
+    }
+
     public function analytics()
     {
         $subs = InterviewSubmission::all();

@@ -18,7 +18,7 @@
             <strong>Answer:</strong> {{ $ans['answer'] ?? '' }}
         </div>
     @endforeach
-<form method="POST" action="{{ route('interviews.review', $submission->id) }}">
+<form method="POST" action="{{ route('admin.recruitment.interviews.review.store', $submission->id) }}">
     @csrf
     <h5>Rubric</h5>
     @foreach(($submission->answers ?? []) as $i => $ans)
