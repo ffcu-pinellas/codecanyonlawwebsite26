@@ -3,24 +3,59 @@
   $draftKey = 'interview_draft_' . ($interview->id ?? $token);
 @endphp
 <!DOCTYPE html>
-<html>
-<head><title>Interview</title>
-<style>body{font-family:sans-serif;max-width:800px;margin:auto;padding:20px;} .q{margin:20px 0;padding:15px;border:1px solid #ddd;border-radius:8px;} .timer{font-weight:bold;color:#c00;}</style>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ $interview->title }}</title>
+<style>
+  :root {
+    --bg: #f4f6fb;
+    --card: #ffffff;
+    --text: #1f2937;
+    --muted: #6b7280;
+    --primary: #2563eb;
+    --danger: #dc2626;
+    --border: #e5e7eb;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; }
+  .wrap { max-width: 820px; margin: 0 auto; padding: 24px 16px 48px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; box-shadow: 0 4px 16px rgba(0,0,0,.05); }
+  h1 { margin: 0 0 8px; font-size: 1.6rem; }
+  .intro { color: var(--muted); margin-bottom: 20px; }
+  .q { margin: 20px 0; padding: 18px; border: 1px solid var(--border); border-radius: 12px; background: #fafbfe; }
+  .q p { margin: 0 0 10px; }
+  .timer { font-weight: 700; color: var(--danger); font-variant-numeric: tabular-nums; margin-bottom: 10px; }
+  textarea { width: 100%; border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; font: inherit; resize: vertical; min-height: 90px; }
+  textarea:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(37,99,235,.15); }
+  .actions { margin-top: 20px; display: flex; justify-content: flex-end; }
+  button { background: var(--primary); color: #fff; border: none; border-radius: 10px; padding: 12px 24px; font: inherit; font-weight: 600; cursor: pointer; }
+  button:disabled { opacity: .6; cursor: not-allowed; }
+  @media (max-width: 600px) { .wrap { padding: 16px 12px 32px; } .card { padding: 18px; } h1 { font-size: 1.35rem; } }
+</style>
 </head>
 <body>
-<h1>{{ $interview->title }}</h1>
-<p>{{ $interview->instructions }}</p>
-<form id="ivForm">
-  @foreach($questions as $i => $q)
-    <div class="q">
-      <p><strong>Q{{ $i+1 }}.</strong> {{ $q['text'] ?? $q['question'] ?? '' }}</p>
-      <div class="timer" id="t{{ $i }}">5:00</div>
-      <textarea name="answers[{{ $i }}]" id="a{{ $i }}" rows="4" style="width:100%"></textarea>
-    </div>
-  @endforeach
-  <input type="hidden" name="tab_switches" id="ts" value="0">
-  <button type="submit" id="submitBtn">Submit</button>
-</form>
+<div class="wrap">
+  <div class="card">
+    <h1>{{ $interview->title }}</h1>
+    <p class="intro">{{ $interview->instructions }}</p>
+    <form id="ivForm">
+      @foreach($questions as $i => $q)
+        <div class="q">
+          <p><strong>Q{{ $i+1 }}.</strong> {{ $q['text'] ?? $q['question'] ?? '' }}</p>
+          <div class="timer" id="t{{ $i }}">5:00</div>
+          <textarea name="answers[{{ $i }}]" id="a{{ $i }}" rows="4"></textarea>
+        </div>
+      @endforeach
+      <input type="hidden" name="tab_switches" id="ts" value="0">
+      <div class="actions">
+        <button type="submit" id="submitBtn">{{ __('Submit') }}</button>
+      </div>
+    </form>
+  </div>
+</div>
 <script>
 const qs = @json($questions);
 const draftKey = @json($draftKey);

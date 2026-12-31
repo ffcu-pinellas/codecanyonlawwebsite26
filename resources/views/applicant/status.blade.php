@@ -3,18 +3,20 @@
 @section('content')
 <div class="container py-5">
     <div class="row justify-content-center">
-        <div class="col-md-8">
-            <div class="card shadow-sm">
-                <div class="card-header bg-primary text-white">
-                    <h4 class="mb-0">{{ __('Application Status') }}</h4>
+        <div class="col-12 col-md-8 col-lg-6">
+            <div class="card shadow-sm border-0 rounded-4">
+                <div class="card-header bg-primary text-white rounded-top-4 py-3">
+                    <h4 class="mb-0 fw-semibold">{{ __('Application Status') }}</h4>
                 </div>
-                <div class="card-body">
-                    <h5>{{ $applicant->name }}</h5>
-                    <p class="text-muted">{{ $applicant->position_applied ?? 'Applicant' }}</p>
-
+                <div class="card-body p-4">
                     <div class="mb-3">
+                        <h5 class="mb-0">{{ $applicant->name }}</h5>
+                        <p class="text-muted mb-0 small">{{ $applicant->position_applied ?? 'Applicant' }}</p>
+                    </div>
+
+                    <div class="d-flex align-items-center gap-2 mb-3">
                         <strong>{{ __('Status:') }}</strong>
-                        <span class="badge badge-info">{{ ucfirst(str_replace('_', ' ', $applicant->status)) }}</span>
+                        <span class="badge rounded-pill bg-info text-dark px-3 py-2">{{ ucfirst(str_replace('_', ' ', $applicant->status)) }}</span>
                     </div>
 
                     @if($applicant->score)
@@ -26,28 +28,28 @@
                     @if($applicant->decision_notes)
                         <div class="mb-3">
                             <strong>{{ __('Notes:') }}</strong>
-                            <p>{{ $applicant->decision_notes }}</p>
+                            <p class="mb-0">{{ $applicant->decision_notes }}</p>
                         </div>
                     @endif
 
                     @if($interview)
-                        <hr>
-                        <h6>{{ __('Interview:') }} {{ $interview->title }}</h6>
+                        <hr class="my-3">
+                        <h6 class="mb-2">{{ __('Interview:') }} {{ $interview->title }}</h6>
                         @if($submission)
-                            <p class="text-success">{{ __('Submitted on') }} {{ $submission->submitted_at?->format('M d, Y h:i A') }}</p>
+                            <p class="text-success mb-1">{{ __('Submitted on') }} {{ $submission->submitted_at?->format('M d, Y h:i A') }}</p>
                             @if($submission->score)
-                                <p><strong>{{ __('Interview Score:') }}</strong> {{ $submission->score }} / 100</p>
+                                <p class="mb-0"><strong>{{ __('Interview Score:') }}</strong> {{ $submission->score }} / 100</p>
                             @endif
                         @else
-                            <a href="{{ route('applicant.interview', $applicant->token) }}" class="btn btn-primary btn-sm">{{ __('Start Interview') }}</a>
+                            <a href="{{ route('applicant.interview', $applicant->token) }}" class="btn btn-primary btn-sm rounded-pill px-3">{{ __('Start Interview') }}</a>
                         @endif
                     @endif
 
                     @if($applicant->token_expires_at)
-                        <hr>
-                        <small class="text-muted">
+                        <hr class="my-3">
+                        <div class="alert alert-warning py-2 small mb-0">
                             {{ __('This link expires on') }} {{ $applicant->token_expires_at->format('M d, Y h:i A') }}.
-                        </small>
+                        </div>
                     @endif
                 </div>
             </div>
