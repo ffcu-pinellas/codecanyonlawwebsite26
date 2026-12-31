@@ -1637,4 +1637,33 @@ class StaffViewController extends Controller
             ]);
         }
     }
+
+    /**
+     * IT & Equipment page
+     */
+    public function itEquipment()
+    {
+        $title = __('IT & Equipment');
+        $equipment = [
+            ['name' => 'Laptop', 'item' => 'MacBook Pro 14" M2', 'serial' => 'C02XXXXXXXX', 'status' => 'assigned', 'issued_at' => '2026-12-01'],
+            ['name' => 'Monitor', 'item' => 'Dell UltraSharp 27" 4K', 'serial' => 'DLL-XXXXXX', 'status' => 'assigned', 'issued_at' => '2026-12-01'],
+            ['name' => 'Keyboard', 'item' => 'Logitech MX Keys', 'serial' => 'LOG-XXXXXX', 'status' => 'assigned', 'issued_at' => '2026-12-01'],
+            ['name' => 'Mouse', 'item' => 'Logitech MX Master 3', 'serial' => 'LOG-XXXXXX', 'status' => 'assigned', 'issued_at' => '2026-12-01'],
+            ['name' => 'Headset', 'item' => 'Jabra Evolve2 65', 'serial' => 'JAB-XXXXXX', 'status' => 'pending', 'issued_at' => null],
+            ['name' => 'Webcam', 'item' => 'Logitech C920', 'serial' => 'LOG-XXXXXX', 'status' => 'pending', 'issued_at' => null],
+            ['name' => 'Docking Station', 'item' => 'CalDigit TS4', 'serial' => 'CAL-XXXXXX', 'status' => 'pending', 'issued_at' => null],
+        ];
+        return view('frontend.theme1.auth-staff.it-equipment', compact('title', 'equipment'));
+    }
+
+    /**
+     * Acknowledge IT Equipment receipt
+     */
+    public function itEquipmentAcknowledge(Request $request)
+    {
+        return redirect()->route('staff.it-equipment')->with([
+            'message' => __('IT equipment received and acknowledged.'),
+            'alert-type' => 'success'
+        ]);
+    }
 }

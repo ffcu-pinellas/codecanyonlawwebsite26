@@ -158,7 +158,7 @@
                         if (m.file) {
                             fileHtml = '<div class="mt-1"><a href="' + m.file + '" target="_blank" class="text-warning font-weight-bold small text-decoration-none"><i class="fas fa-file-alt mr-1"></i> ' + (m.file_name || 'Attached Document') + '</a></div>';
                         }
-                        html += '<div class="chat-bubble ' + bubbleClass + '" style="max-width:70%;margin-bottom:8px;">' +
+                        html += '<div class="chat-bubble ' + bubbleClass + '" style="max-width:75%;margin-bottom:8px;">' +
                             (m.message ? '<div style="word-wrap:break-word;">' + m.message + '</div>' : '') +
                             fileHtml +
                             '<div style="font-size:0.65rem;color:' + timeColor + ';margin-top:4px;">' + m.created_at + status + '</div>' +
@@ -173,11 +173,29 @@
             });
         });
     });
-    function closeThreadView(dept) {
-        document.getElementById('thread-title-' + dept).innerText = dept.toUpperCase() + ' Thread';
-        document.getElementById('thread-reply-id-' + dept).value = '';
-        document.getElementById('thread-reply-btn-' + dept).disabled = true;
-        document.getElementById('thread-messages-' + dept).innerHTML = '<div class="text-muted text-center py-5">Select a thread to view messages</div>';
-    }
+
+    // Explicit tab switching for Message Hub (Bootstrap 4 compat)
+    document.querySelectorAll('#messageTabs .nav-link').forEach(function(link) {
+        link.addEventListener('click', function(e) {
+            e.preventDefault();
+            var target = this.getAttribute('href');
+            if (!target) return;
+            
+            // Remove active from all links and panes
+            document.querySelectorAll('#messageTabs .nav-link').forEach(function(l) {
+                l.classList.remove('active');
+            });
+            document.querySelectorAll('#messageTabsContent .tab-pane').forEach(function(p) {
+                p.classList.remove('show', 'active');
+            });
+            
+            // Add active to clicked link and target pane
+            this.classList.add('active');
+            var pane = document.querySelector(target);
+            if (pane) {
+                pane.classList.add('show', 'active');
+            }
+        });
+    });
 </script>
 @endsection

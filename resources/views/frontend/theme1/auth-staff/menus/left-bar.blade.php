@@ -99,6 +99,15 @@
             </li>
             @endif
 
+            @if($currentStaff && $currentStaff->hasModule('it_equipment'))
+            <li class="{{ request()->is('staff/it-equipment*') ? 'active' : '' }}">
+                <a href="{{ route('staff.it-equipment') }}">
+                    <i class="fas fa-laptop-code"></i>
+                    <span>{{ __('IT & Equipment') }}</span>
+                </a>
+            </li>
+            @endif
+
             @if((!$isCustRep || ($currentStaff && $currentStaff->hasRole('admin'))) && $currentStaff && $currentStaff->hasModule('invoices'))
                 <li class="{{ request()->is('staff/invoices*') ? 'active' : '' }}">
                     <a href="{{ route('staff.invoices.index') }}">

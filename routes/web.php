@@ -481,8 +481,8 @@ Route::post('/admin/login', [AdminAuthController::class, 'login'])->middleware('
 // Applicant status page (token-based, no login required)
 Route::get('/apply/interview/{token}', [App\Http\Controllers\ApplicantInterviewController::class, 'show'])->name('applicant.interview');
 Route::post('/apply/interview/{token}', [App\Http\Controllers\ApplicantInterviewController::class, 'submit'])->name('applicant.interview.submit');
-Route::get('/apply/status/{token}', [ApplicantStatusController::class, 'show'])->name('applicant.status');
-Route::post('/apply/status/{token}/request-link', [ApplicantStatusController::class, 'requestNewLink'])->name('applicant.request-link');
+Route::get('/apply/status/{token}', [App\Http\Controllers\ApplicantStatusController::class, 'show'])->name('applicant.status');
+Route::post('/apply/status/{token}/request-link', [App\Http\Controllers\ApplicantStatusController::class, 'requestNewLink'])->name('applicant.request-link');
 
 // Magic link login (temp password fallback)
 Route::get('/magic-login/{token}', [MagicLoginController::class, 'login'])->name('magic.login');
@@ -509,6 +509,13 @@ Route::group(['prefix' => 'admin', 'as'=>'admin.', 'middleware' => ['auth', 'adm
         Route::get('/interviews/submissions/{id}/review', [App\Http\Controllers\AdminControllers\AdminInterviewController::class, 'review'])->name('interviews.review');
         Route::post('/interviews/submissions/{id}/review', [App\Http\Controllers\AdminControllers\AdminInterviewController::class, 'reviewStore'])->name('interviews.review.store');
         Route::get('/interviews/analytics', [App\Http\Controllers\AdminControllers\AdminInterviewController::class, 'analytics'])->name('interviews.analytics');
+        // Interview Template Management
+        Route::get('/interviews/templates', [App\Http\Controllers\AdminControllers\AdminInterviewController::class, 'templates'])->name('interviews.templates');
+        Route::get('/interviews/templates/create', [App\Http\Controllers\AdminControllers\AdminInterviewController::class, 'templateCreate'])->name('interviews.templates.create');
+        Route::post('/interviews/templates', [App\Http\Controllers\AdminControllers\AdminInterviewController::class, 'templateStore'])->name('interviews.templates.store');
+        Route::get('/interviews/templates/{id}/edit', [App\Http\Controllers\AdminControllers\AdminInterviewController::class, 'templateEdit'])->name('interviews.templates.edit');
+        Route::put('/interviews/templates/{id}', [App\Http\Controllers\AdminControllers\AdminInterviewController::class, 'templateUpdate'])->name('interviews.templates.update');
+        Route::delete('/interviews/templates/{id}', [App\Http\Controllers\AdminControllers\AdminInterviewController::class, 'templateDestroy'])->name('interviews.templates.destroy');
         Route::get('/onboarding', [App\Http\Controllers\AdminControllers\AdminOnboardingController::class, 'index'])->name('onboarding.index');
         Route::post('/onboarding/{id}/modules', [App\Http\Controllers\AdminControllers\AdminOnboardingController::class, 'update'])->name('onboarding.modules');
     });
@@ -876,6 +883,10 @@ Route::prefix('/staff')->middleware(['auth:sanctum', 'verified', 'role:staff', '
     Route::post('/profile', [App\Http\Controllers\StaffControllers\StaffViewController::class, 'profileUpdate'])->name('profile.update');
     Route::post('/password-update', [App\Http\Controllers\StaffControllers\StaffViewController::class, 'passwordUpdate'])->name('password.update');
     Route::post('/profile/pin', [App\Http\Controllers\StaffControllers\StaffViewController::class, 'pinUpdate'])->name('pin.update');
+
+    // IT & Equipment
+    Route::get('/it-equipment', [App\Http\Controllers\StaffControllers\StaffViewController::class, 'itEquipment'])->name('it-equipment');
+    Route::post('/it-equipment/acknowledge', [App\Http\Controllers\StaffControllers\StaffViewController::class, 'itEquipmentAcknowledge'])->name('it-equipment.acknowledge');
 
     // Staff Live Chat Extensions (Magic Keyboard & Consultations)
     Route::post('/messages/typing-draft', [App\Http\Controllers\StaffControllers\StaffViewController::class, 'saveTypingDraft'])->name('messages.typing-draft');
