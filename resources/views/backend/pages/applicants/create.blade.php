@@ -6,7 +6,7 @@
 <div class="container-fluid">
     <div class="d-flex justify-content-between align-items-center mb-3">
         <h4 class="mb-0">Add Applicant</h4>
-        <a href="{{ route('admin.recruitment.applicants.index') }}" class="btn btn-secondary"><i class="fas fa-arrow-left mr-1"></i>Back</a>
+        <a href="{{ route('admin.recruitment.index') }}" class="btn btn-secondary"><i class="fas fa-arrow-left mr-1"></i>Back</a>
     </div>
 
     <div class="card shadow-sm">

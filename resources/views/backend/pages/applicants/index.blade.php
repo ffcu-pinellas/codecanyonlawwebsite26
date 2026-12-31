@@ -38,7 +38,7 @@
 
     <div class="card shadow-sm mb-3">
         <div class="card-body">
-            <form method="GET" action="{{ route('admin.recruitment.applicants.index') }}" class="form-row align-items-end">
+            <form method="GET" action="{{ route('admin.recruitment.index') }}" class="form-row align-items-end">
                 <div class="col-md-6 mb-2">
                     <input type="text" name="q" class="form-control" placeholder="Search name, email..." value="{{ request('q') }}">
                 </div>
