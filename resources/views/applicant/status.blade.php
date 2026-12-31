@@ -39,7 +39,7 @@
                                 <p><strong>{{ __('Interview Score:') }}</strong> {{ $submission->score }} / 100</p>
                             @endif
                         @else
-                            <a href="#" class="btn btn-primary btn-sm">{{ __('Start Interview') }}</a>
+                            <a href="{{ route('applicant.interview', $applicant->token) }}" class="btn btn-primary btn-sm">{{ __('Start Interview') }}</a>
                         @endif
                     @endif
 
