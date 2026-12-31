@@ -516,6 +516,7 @@ Route::group(['prefix' => 'admin', 'as'=>'admin.', 'middleware' => ['auth', 'adm
     Route::prefix('message-hub')->as('message-hub.')->group(function () {
         Route::get('/', [App\Http\Controllers\AdminControllers\AdminMessageHubController::class, 'index'])->name('index');
         Route::post('/send', [App\Http\Controllers\AdminControllers\AdminMessageHubController::class, 'send'])->name('send');
+        Route::get('/threads/{id}/messages', [App\Http\Controllers\AdminControllers\AdminMessageHubController::class, 'threadMessages'])->name('threads.messages');
     });
     // profile routs
     Route::get('/profile', [AdminController::class, 'profile'])->name('profile');

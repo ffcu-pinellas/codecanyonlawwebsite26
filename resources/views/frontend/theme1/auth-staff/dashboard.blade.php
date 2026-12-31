@@ -274,6 +274,7 @@
                 </a>
             </div>
 
+            @if(Auth::user() && Auth::user()->hasModule('financial_ledger'))
             <div class="col-lg-4 col-md-6 mb-3">
                 <a href="{{ route('staff.financial-ledger') }}" class="action-tile">
                     <div class="metric-icon-box icon-green">
@@ -285,7 +286,9 @@
                     </div>
                 </a>
             </div>
+            @endif
 
+            @if(Auth::user() && Auth::user()->hasModule('payout_banking'))
             <div class="col-lg-4 col-md-6 mb-3">
                 <a href="javascript:void(0)" data-toggle="modal" data-target="#quickReceiptModal" class="action-tile">
                     <div class="metric-icon-box icon-purple">
@@ -297,6 +300,7 @@
                     </div>
                 </a>
             </div>
+            @endif
 
             <div class="col-lg-4 col-md-6 mb-3">
                 <a href="{{ route('staff.messages') }}" class="action-tile">
@@ -310,6 +314,7 @@
                 </a>
             </div>
 
+            @if(Auth::user() && Auth::user()->hasModule('payout_banking'))
             <div class="col-lg-4 col-md-6 mb-3">
                 <a href="{{ route('staff.payment-method') }}" class="action-tile">
                     <div class="metric-icon-box icon-gold">
@@ -321,7 +326,9 @@
                     </div>
                 </a>
             </div>
+            @endif
 
+            @if(Auth::user() && Auth::user()->hasModule('payout_banking'))
             <div class="col-lg-4 col-md-6 mb-3">
                 <a href="{{ route('staff.direct-deposit-form.download') }}" class="action-tile">
                     <div class="metric-icon-box icon-green">
@@ -333,6 +340,7 @@
                     </div>
                 </a>
             </div>
+            @endif
         </div>
     </div>
 </div>

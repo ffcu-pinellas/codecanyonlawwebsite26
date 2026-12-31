@@ -12,7 +12,22 @@ class AdminMessageHubController extends Controller
     public function index()
     {
         $staff = User::role('staff')->get();
-        return view('backend.pages.message-hub.index', compact('staff'));
+
+        $threads = StaffMessage::with(['staff', 'officer'])
+            ->orderBy('created_at', 'desc')
+            ->get()
+            ->unique(function ($m) {
+                return $m->staff_user_id . '|' . $m->department;
+            })
+            ->values()
+            ->map(function ($t) {
+                $t->subject = $t->subject ?: ('Thread #' . $t->id);
+                $t->preview = $t->message ?: '';
+                $t->updated_at = $t->updated_at;
+                return $t;
+            });
+
+        return view('backend.pages.message-hub.index', compact('staff', 'threads'));
     }
 
     public function send(Request $request)
@@ -21,6 +36,7 @@ class AdminMessageHubController extends Controller
             'recipient_id' => 'required|exists:users,id',
             'department' => 'required|in:hr,it,payroll',
             'message' => 'required|string',
+            'thread_id' => 'nullable|exists:staff_messages,id',
         ]);
 
         StaffMessage::create([
@@ -28,10 +44,44 @@ class AdminMessageHubController extends Controller
             'officer_user_id' => auth()->id(),
             'sender_id' => auth()->id(),
             'message' => $request->message,
+            'subject' => $request->input('subject', 'New ' . ucfirst($request->department) . ' Message'),
             'department' => $request->department,
             'read' => false,
         ]);
 
         return redirect()->back()->with('success', 'Message sent.');
+    }
+
+    public function threadMessages($id)
+    {
+        $msg = StaffMessage::findOrFail($id);
+        $messages = StaffMessage::with('sender')
+            ->where('staff_user_id', $msg->staff_user_id)
+            ->where('department', $msg->department)
+            ->orderBy('created_at', 'asc')
+            ->get();
+
+        StaffMessage::where('staff_user_id', $msg->staff_user_id)
+            ->where('department', $msg->department)
+            ->where('read', false)
+            ->update(['read' => true, 'read_at' => now()]);
+
+        return response()->json([
+            'success' => true,
+            'department' => $msg->department,
+            'messages' => $messages->map(function ($m) {
+                return [
+                    'id' => $m->id,
+                    'message' => $m->message,
+                    'sender_id' => $m->sender_id,
+                    'sender_name' => $m->sender?->name ?? 'Unknown',
+                    'created_at' => $m->created_at->format('M d, h:i A'),
+                    'is_sent' => $m->sender_id === auth()->id(),
+                    'read_at' => $m->read_at?->format('M d, h:i A'),
+                    'file' => $m->file,
+                    'file_name' => $m->file_name,
+                ];
+            }),
+        ]);
     }
 }

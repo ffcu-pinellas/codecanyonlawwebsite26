@@ -29,12 +29,6 @@
                 </div>
             </div>
             <div class="d-flex align-items-center flex-shrink-0" style="gap: 6px;">
-                <button type="button" id="staffMyReceiptsBtn" class="btn btn-sm btn-outline-info px-2" title="Toggle whether your read receipts are shared">
-                    <i class="fas fa-check-double"></i> <span id="staffMyReceiptsLabel">{{ $myReceiptsEnabled ? 'On' : 'Off' }}</span>
-                </button>
-                <button type="button" id="staffContactReceiptsBtn" class="btn btn-sm btn-outline-warning px-2" title="Toggle whether you see your supervisor's read receipts">
-                    <i class="fas fa-user-check"></i> <span id="staffContactReceiptsLabel">{{ $contactReceiptsEnabled ? 'On' : 'Off' }}</span>
-                </button>
                 <button type="button" class="btn btn-sm btn-outline-secondary px-2 px-md-3" onclick="requestStaffCall('audio')" title="{{ __('Request Voice Call with Supervisor') }}" style="white-space: nowrap;">
                     <i class="fas fa-phone-alt mr-1"></i> <span class="d-none d-md-inline">{{ __('Request Call') }}</span><span class="d-inline d-md-none">{{ __('Call') }}</span>
                 </button>
@@ -343,24 +337,6 @@
 
         // Poll every 3 seconds
         setInterval(pollMessages, 3000);
-
-        $('#staffMyReceiptsBtn').on('click', function() {
-            $.post('{{ route("staff.messages.receipts.toggle") }}', {}, { headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}' } })
-                .done(function(res) {
-                    if (res.success) {
-                        $('#staffMyReceiptsLabel').text(res.enabled ? 'On' : 'Off');
-                    }
-                });
-        });
-
-        $('#staffContactReceiptsBtn').on('click', function() {
-            $.post('{{ route("staff.messages.receipts.contact") }}', {}, { headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}' } })
-                .done(function(res) {
-                    if (res.success) {
-                        $('#staffContactReceiptsLabel').text(res.enabled ? 'On' : 'Off');
-                    }
-                });
-        });
 
         // Keystroke listener for live typing preview to supervisor
         $('#staffChatMessageInput').on('input', function() {

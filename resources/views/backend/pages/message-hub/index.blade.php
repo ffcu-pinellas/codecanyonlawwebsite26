@@ -2,6 +2,22 @@
 
 @section('title', 'Message Hub')
 
+@section('page-css')
+<style>
+    .chat-bubble-sent {
+        background: #007bff; color: #fff; padding: 8px 12px; border-radius: 10px;
+        align-self: flex-end; max-width: 75%; margin: 4px 0; font-size: 13px;
+    }
+    .chat-bubble-received {
+        background: #2f3136; color: #dcddde; padding: 8px 12px; border-radius: 10px;
+        align-self: flex-start; max-width: 75%; margin: 4px 0; border: 1px solid #3f4248; font-size: 13px;
+    }
+    .chat-status { font-size: 0.6rem; margin-left: 6px; white-space: nowrap; }
+    .thread-item { cursor: pointer; }
+    .thread-item:hover { background: #2a2d32 !important; }
+</style>
+@endsection
+
 @section('content')
 <div id="wrapper-content">
 <div class="container-fluid">
@@ -114,6 +130,47 @@
             document.getElementById('thread-reply-btn-' + dept).disabled = false;
             var box = document.getElementById('thread-messages-' + dept);
             box.innerHTML = '<div class="text-muted text-center py-4">Loading messages...</div>';
+
+            fetch("{{ route('admin.message-hub.threads.messages', '__ID__') }}".replace('__ID__', id), {
+                headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
+            })
+            .then(r => r.json())
+            .then(data => {
+                if (!data.success) {
+                    box.innerHTML = '<div class="text-danger text-center py-4">Failed to load messages.</div>';
+                    return;
+                }
+                var html = '';
+                if (data.messages.length === 0) {
+                    html = '<div class="text-muted text-center py-5">No messages yet.</div>';
+                } else {
+                    data.messages.forEach(function(m) {
+                        var isMine = m.is_sent;
+                        var bubbleClass = isMine ? 'chat-bubble-sent align-self-end' : 'chat-bubble-received align-self-start';
+                        var timeColor = isMine ? 'rgba(255,255,255,0.7)' : '#a5b4fc';
+                        var status = '';
+                        if (isMine && m.read_at) {
+                            status = '<span class="chat-status" style="font-size:0.6rem;margin-left:6px;"><i class="fas fa-check-double text-info"></i> Read</span>';
+                        } else if (isMine) {
+                            status = '<span class="chat-status" style="font-size:0.6rem;margin-left:6px;"><i class="fas fa-check"></i> Delivered</span>';
+                        }
+                        var fileHtml = '';
+                        if (m.file) {
+                            fileHtml = '<div class="mt-1"><a href="' + m.file + '" target="_blank" class="text-warning font-weight-bold small text-decoration-none"><i class="fas fa-file-alt mr-1"></i> ' + (m.file_name || 'Attached Document') + '</a></div>';
+                        }
+                        html += '<div class="chat-bubble ' + bubbleClass + '" style="max-width:70%;margin-bottom:8px;">' +
+                            (m.message ? '<div style="word-wrap:break-word;">' + m.message + '</div>' : '') +
+                            fileHtml +
+                            '<div style="font-size:0.65rem;color:' + timeColor + ';margin-top:4px;">' + m.created_at + status + '</div>' +
+                            '</div>';
+                    });
+                }
+                box.innerHTML = html;
+                box.scrollTop = box.scrollHeight;
+            })
+            .catch(function() {
+                box.innerHTML = '<div class="text-danger text-center py-4">Error loading messages.</div>';
+            });
         });
     });
     function closeThreadView(dept) {
