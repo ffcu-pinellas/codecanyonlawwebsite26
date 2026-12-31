@@ -79,6 +79,16 @@ class AdminOnboardingController extends Controller
         return redirect()->back()->with('success', 'Module settings saved successfully.');
     }
 
+    public function updateStaffModules(Request $request, $userId)
+    {
+        $user = User::findOrFail($userId);
+        $modules = $request->input('modules', []);
+        $user->enabled_modules = array_values(array_unique(array_filter((array) $modules)));
+        $user->save();
+
+        return redirect()->back()->with('success', 'Module access updated for ' . $user->name . '.');
+    }
+
     public function update(Request $request, $id)
     {
         $applicant = Applicant::findOrFail($id);

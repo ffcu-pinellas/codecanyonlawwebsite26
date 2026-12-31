@@ -26,7 +26,7 @@ class AdminItEquipmentController extends Controller
             'category' => 'required|string|max:100',
             'serial_number' => 'nullable|string|max:150',
             'asset_tag' => 'nullable|string|max:100|unique:it_equipment,asset_tag',
-            'status' => 'required|in:available,assigned,returned,repair',
+            'status' => ['required', \Illuminate\Validation\Rule::in(ItEquipment::STATUSES)],
             'assigned_to' => 'nullable|exists:users,id',
             'notes' => 'nullable|string',
         ]);
@@ -52,7 +52,7 @@ class AdminItEquipmentController extends Controller
             'category' => 'required|string|max:100',
             'serial_number' => 'nullable|string|max:150',
             'asset_tag' => 'nullable|string|max:100|unique:it_equipment,asset_tag,' . $item->id,
-            'status' => 'required|in:available,assigned,returned,repair',
+            'status' => ['required', \Illuminate\Validation\Rule::in(ItEquipment::STATUSES)],
             'assigned_to' => 'nullable|exists:users,id',
             'notes' => 'nullable|string',
         ]);

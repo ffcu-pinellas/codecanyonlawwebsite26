@@ -11,23 +11,7 @@ class AdminMessageHubController extends Controller
 {
     public function index()
     {
-        $staff = User::role('staff')->get();
-
-        $threads = StaffMessage::with(['staff', 'officer'])
-            ->orderBy('created_at', 'desc')
-            ->get()
-            ->unique(function ($m) {
-                return $m->staff_user_id . '|' . $m->department;
-            })
-            ->values()
-            ->map(function ($t) {
-                $t->subject = $t->subject ?: ('Thread #' . $t->id);
-                $t->preview = $t->message ?: '';
-                $t->updated_at = $t->updated_at;
-                return $t;
-            });
-
-        return view('backend.pages.message-hub.index', compact('staff', 'threads'));
+        return redirect()->route('admin.recruitment.message-hub.index');
     }
 
     public function send(Request $request)

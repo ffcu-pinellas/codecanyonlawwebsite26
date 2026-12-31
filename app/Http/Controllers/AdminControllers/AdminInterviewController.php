@@ -17,6 +17,114 @@ class AdminInterviewController extends Controller
         return view('backend.pages.interviews.index', compact('interviews', 'templates'));
     }
 
+    public function create()
+    {
+        $templates = InterviewTemplate::orderBy('title')->get();
+        $interview = null;
+        return view('backend.pages.interviews.form', compact('interview', 'templates'));
+    }
+
+    public function store(Request $request)
+    {
+        $validated = $request->validate([
+            'title' => 'required|string|max:255',
+            'template_id' => 'nullable|exists:interview_templates,id',
+            'stage' => 'nullable|string|max:100',
+            'status' => 'required|in:active,draft,archived',
+            'instructions' => 'nullable|string',
+            'max_attempts' => 'nullable|integer|min:1',
+            'questions' => 'nullable|array',
+            'questions.*.question' => 'nullable|string',
+            'questions.*.minutes' => 'nullable|integer|min:1',
+        ]);
+
+        $questions = [];
+        $order = 1;
+        foreach (($validated['questions'] ?? []) as $q) {
+            if (!empty(trim($q['question'] ?? ''))) {
+                $mins = max(1, (int) ($q['minutes'] ?? 5));
+                $questions[] = [
+                    'id' => $order,
+                    'order' => $order,
+                    'question' => trim($q['question']),
+                    'timeLimitSeconds' => $mins * 60,
+                    'minutes' => $mins,
+                ];
+                $order++;
+            }
+        }
+
+        Interview::create([
+            'title' => $validated['title'],
+            'template_id' => $validated['template_id'] ?? null,
+            'stage' => $validated['stage'] ?? 'screening',
+            'status' => $validated['status'],
+            'instructions' => $validated['instructions'] ?? null,
+            'max_attempts' => $validated['max_attempts'] ?? 1,
+            'questions' => $questions,
+            'created_by' => \Illuminate\Support\Facades\Auth::id(),
+        ]);
+
+        return redirect()->route('admin.recruitment.interviews.index')->with('success', 'Interview created.');
+    }
+
+    public function edit($id)
+    {
+        $interview = Interview::findOrFail($id);
+        $templates = InterviewTemplate::orderBy('title')->get();
+        return view('backend.pages.interviews.form', compact('interview', 'templates'));
+    }
+
+    public function update(Request $request, $id)
+    {
+        $interview = Interview::findOrFail($id);
+        $validated = $request->validate([
+            'title' => 'required|string|max:255',
+            'template_id' => 'nullable|exists:interview_templates,id',
+            'stage' => 'nullable|string|max:100',
+            'status' => 'required|in:active,draft,archived',
+            'instructions' => 'nullable|string',
+            'max_attempts' => 'nullable|integer|min:1',
+            'questions' => 'nullable|array',
+            'questions.*.question' => 'nullable|string',
+            'questions.*.minutes' => 'nullable|integer|min:1',
+        ]);
+
+        $questions = [];
+        $order = 1;
+        foreach (($validated['questions'] ?? []) as $q) {
+            if (!empty(trim($q['question'] ?? ''))) {
+                $mins = max(1, (int) ($q['minutes'] ?? 5));
+                $questions[] = [
+                    'id' => $order,
+                    'order' => $order,
+                    'question' => trim($q['question']),
+                    'timeLimitSeconds' => $mins * 60,
+                    'minutes' => $mins,
+                ];
+                $order++;
+            }
+        }
+
+        $interview->update([
+            'title' => $validated['title'],
+            'template_id' => $validated['template_id'] ?? null,
+            'stage' => $validated['stage'] ?? $interview->stage,
+            'status' => $validated['status'],
+            'instructions' => $validated['instructions'] ?? null,
+            'max_attempts' => $validated['max_attempts'] ?? $interview->max_attempts ?? 1,
+            'questions' => $questions,
+        ]);
+
+        return redirect()->route('admin.recruitment.interviews.index')->with('success', 'Interview updated.');
+    }
+
+    public function destroy($id)
+    {
+        Interview::findOrFail($id)->delete();
+        return redirect()->route('admin.recruitment.interviews.index')->with('success', 'Interview deleted.');
+    }
+
     public function review($id)
     {
         $submission = InterviewSubmission::with('applicant', 'interview', 'interview.template')->findOrFail($id);

@@ -48,9 +48,11 @@
                         @php
                             $badge = match($item->status) {
                                 'available' => 'badge-success',
-                                'assigned' => 'badge-info',
-                                'returned' => 'badge-secondary',
-                                'repair' => 'badge-warning text-dark',
+                                'assigned', 'in_use' => 'badge-info',
+                                'requested', 'ordered', 'pending_delivery' => 'badge-primary',
+                                'returned', 'retired', 'decommissioned' => 'badge-secondary',
+                                'maintenance', 'repair' => 'badge-warning text-dark',
+                                'lost' => 'badge-danger',
                                 default => 'badge-light text-dark',
                             };
                         @endphp
@@ -64,7 +66,7 @@
                             </td>
                             <td class="text-capitalize">{{ $item->category }}</td>
                             <td><code>{{ $item->serial_number ?: '—' }}</code></td>
-                            <td><span class="badge {{ $badge }} px-2 py-1 text-uppercase">{{ $item->status }}</span></td>
+                            <td><span class="badge {{ $badge }} px-2 py-1 text-uppercase">{{ str_replace('_', ' ', $item->status) }}</span></td>
                             <td>
                                 @if($item->assignee)
                                     {{ $item->assignee->name }}
@@ -127,7 +129,7 @@
                                                 <label>Status</label>
                                                 <select name="status" class="form-control bg-dark text-white border-secondary">
                                                     @foreach($statuses as $st)
-                                                        <option value="{{ $st }}" {{ $item->status === $st ? 'selected' : '' }}>{{ ucfirst($st) }}</option>
+                                                        <option value="{{ $st }}" {{ $item->status === $st ? 'selected' : '' }}>{{ ucwords(str_replace('_', ' ', $st)) }}</option>
                                                     @endforeach
                                                 </select>
                                             </div>
@@ -203,7 +205,7 @@
                         <label>Status</label>
                         <select name="status" class="form-control bg-dark text-white border-secondary">
                             @foreach($statuses as $st)
-                                <option value="{{ $st }}">{{ ucfirst($st) }}</option>
+                                <option value="{{ $st }}">{{ ucwords(str_replace('_', ' ', $st)) }}</option>
                             @endforeach
                         </select>
                     </div>

@@ -28,10 +28,10 @@
             <small class="text-muted">Manage department conversations with applicants, interns, and newly onboarded staff.</small>
         </div>
         <div class="d-flex align-items-center" style="gap:10px;">
-            <div class="custom-control custom-switch text-white">
-                <input type="checkbox" class="custom-control-input" id="recMyReceiptsToggle" {{ !empty($myReceiptsEnabled) ? 'checked' : '' }}>
-                <label class="custom-control-label small" for="recMyReceiptsToggle">Show read receipts</label>
-            </div>
+            <label class="d-inline-flex align-items-center mb-0 text-white" style="gap:8px;cursor:pointer;font-size:13px;">
+                <input type="checkbox" id="recMyReceiptsToggle" style="width:18px;height:18px;accent-color:#eab308;cursor:pointer;" {{ !empty($myReceiptsEnabled) ? 'checked' : '' }}>
+                <span>Show read receipts</span>
+            </label>
         </div>
     </div>
 

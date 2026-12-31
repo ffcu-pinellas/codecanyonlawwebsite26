@@ -1,61 +1,193 @@
+@extends('applicant.layout')
+
 @php
-  $questions = $interview->questions ?? ($template->questions ?? []);
-  $draftKey = 'interview_draft_' . ($interview->id ?? $token);
+    $rawQuestions = $interview->questions ?? ($template->questions ?? []);
+    $questions = array_values(is_array($rawQuestions) ? $rawQuestions : []);
+    $totalQuestions = count($questions);
+    $totalMinutes = 0;
+    foreach ($questions as $qItem) {
+        if (isset($qItem['timeLimitSeconds']) && (int) $qItem['timeLimitSeconds'] > 0) {
+            $totalMinutes += (int) ceil(((int) $qItem['timeLimitSeconds']) / 60);
+        } else {
+            $totalMinutes += max(1, (int) ($qItem['minutes'] ?? 5));
+        }
+    }
+    $draftKey = 'interview_draft_' . ($interview->id ?? $token);
+    $applicantName = isset($applicant) ? strtoupper($applicant->name) : __('CANDIDATE');
 @endphp
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{{ $interview->title }}</title>
+
+@section('title', $interview->title . ' | ' . config('app.name', 'Your CPA Expert'))
+
+@section('styles')
 <style>
-  :root {
-    --bg: #f4f6fb;
-    --card: #ffffff;
-    --text: #1f2937;
-    --muted: #6b7280;
-    --primary: #2563eb;
-    --danger: #dc2626;
-    --border: #e5e7eb;
-    --radius: 14px;
-  }
-  * { box-sizing: border-box; }
-  body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; }
-  .wrap { max-width: 820px; margin: 0 auto; padding: 24px 16px 48px; }
-  .card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; box-shadow: 0 4px 16px rgba(0,0,0,.05); }
-  h1 { margin: 0 0 8px; font-size: 1.6rem; }
-  .intro { color: var(--muted); margin-bottom: 20px; }
-  .q { margin: 20px 0; padding: 18px; border: 1px solid var(--border); border-radius: 12px; background: #fafbfe; }
-  .q p { margin: 0 0 10px; }
-  .timer { font-weight: 700; color: var(--danger); font-variant-numeric: tabular-nums; margin-bottom: 10px; }
-  textarea { width: 100%; border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; font: inherit; resize: vertical; min-height: 90px; }
-  textarea:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(37,99,235,.15); }
-  .actions { margin-top: 20px; display: flex; justify-content: flex-end; }
-  button { background: var(--primary); color: #fff; border: none; border-radius: 10px; padding: 12px 24px; font: inherit; font-weight: 600; cursor: pointer; }
-  button:disabled { opacity: .6; cursor: not-allowed; }
-  @media (max-width: 600px) { .wrap { padding: 16px 12px 32px; } .card { padding: 18px; } h1 { font-size: 1.35rem; } }
+    .iv-progress-wrap {
+        width: 100%;
+        height: 6px;
+        background: #e2e8f0;
+        border-radius: 999px;
+        overflow: hidden;
+        margin: 12px 0 18px;
+    }
+    .iv-progress-bar {
+        height: 100%;
+        background: #4f46e5;
+        width: 0%;
+        transition: width 0.25s ease;
+    }
+    .iv-header-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        color: #64748b;
+    }
+    .iv-timer-card {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        padding: 14px 18px;
+        margin-bottom: 22px;
+    }
+    .iv-timer-label {
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 1px;
+        text-transform: uppercase;
+        color: #64748b;
+    }
+    .iv-timer-value {
+        font-size: 22px;
+        font-weight: 800;
+        font-variant-numeric: tabular-nums;
+        color: #0f172a;
+    }
+    .iv-timer-value.is-urgent { color: #dc2626; }
+    .iv-question-text {
+        font-size: 19px;
+        font-weight: 700;
+        line-height: 1.4;
+        color: #0f172a;
+        margin: 0 0 18px;
+    }
+    .iv-textarea {
+        width: 100%;
+        min-height: 180px;
+        border: 1px solid #cbd5e1;
+        border-radius: 10px;
+        padding: 14px;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 14px;
+        line-height: 1.55;
+        color: #0f172a;
+        resize: vertical;
+    }
+    .iv-textarea:focus {
+        outline: none;
+        border-color: #4f46e5;
+        box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.14);
+    }
+    .iv-meta-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin: 8px 0 20px;
+        font-size: 12px;
+        color: #64748b;
+    }
+    .iv-tab-warning {
+        display: none;
+        background: #fef2f2;
+        border: 1px solid #fecaca;
+        color: #991b1b;
+        font-size: 12.5px;
+        padding: 10px 14px;
+        border-radius: 10px;
+        margin-bottom: 16px;
+    }
+    .iv-hidden { display: none !important; }
 </style>
-</head>
-<body>
-<div class="wrap">
-  <div class="card">
-    <h1>{{ $interview->title }}</h1>
-    <p class="intro">{{ $interview->instructions }}</p>
-    <form id="ivForm">
-      @foreach($questions as $i => $q)
-        <div class="q">
-          <p><strong>Q{{ $i+1 }}.</strong> {{ $q['text'] ?? $q['question'] ?? '' }}</p>
-          <div class="timer" id="t{{ $i }}">5:00</div>
-          <textarea name="answers[{{ $i }}]" id="a{{ $i }}" rows="4"></textarea>
+@endsection
+
+@section('content')
+    <!-- Step 1: Assessment Intro Screen -->
+    <div id="ivIntroScreen">
+        <span class="cp-kicker">{{ __('Candidate Assessment') }}</span>
+        <h1 class="cp-title">{{ $interview->title }}</h1>
+        <p class="cp-subtitle">{{ __('Welcome,') }} {{ $applicantName }}.</p>
+
+        <div class="cp-panel">
+            <h4 style="margin:0 0 8px;font-size:15px;font-weight:700;color:#0f172a;">{{ __('Before you begin') }}</h4>
+            <p style="margin:0 0 12px;font-size:13.5px;font-weight:600;color:#334155;">{{ $interview->title }}</p>
+            <p style="margin:0 0 16px;font-size:14px;color:#475569;white-space:pre-line;">
+                {{ $interview->instructions ?: __('Please read each question carefully and provide a clear, thoughtful response based on your own experience, knowledge, and ideas. Please answer in your own words, use practical examples where possible, and explain your reasoning. Your responses will be reviewed by the recruitment team. Once submitted, you cannot edit your answers.') }}
+            </p>
+            <div style="border-top:1px solid #e2e8f0;padding-top:12px;display:flex;flex-wrap:wrap;gap:14px;font-size:12.5px;color:#64748b;">
+                <span><i class="far fa-clock"></i> {{ __('Individual question time limits apply') }}</span>
+                <span><strong style="color:#334155;">{{ $totalQuestions }} {{ __('questions') }} &middot; {{ $totalMinutes }} {{ __('minutes total') }}</strong></span>
+            </div>
         </div>
-      @endforeach
-      <input type="hidden" name="tab_switches" id="ts" value="0">
-      <div class="actions">
-        <button type="submit" id="submitBtn">{{ __('Submit') }}</button>
-      </div>
-    </form>
-  </div>
-</div>
+
+        <button type="button" id="startAssessmentBtn" class="cp-btn cp-btn-primary">
+            {{ __('Start assessment') }}
+        </button>
+
+        <div class="cp-privacy">
+            <i class="fas fa-shield-alt"></i>
+            <span>{{ __('Your answers are private and visible only to the recruitment team.') }}</span>
+        </div>
+    </div>
+
+    <!-- Step 2: Active One-Question-At-A-Time Screen -->
+    <div id="ivQuestionScreen" class="iv-hidden">
+        <div class="iv-header-row">
+            <span>{{ $interview->title }}</span>
+            <span id="ivStepCounter">QUESTION 1 OF {{ $totalQuestions }}</span>
+        </div>
+        <div class="iv-progress-wrap">
+            <div class="iv-progress-bar" id="ivProgressBar"></div>
+        </div>
+
+        <div class="iv-timer-card">
+            <span class="iv-timer-label"><i class="far fa-clock"></i> {{ __('Time Remaining') }}</span>
+            <span class="iv-timer-value" id="ivTimerDisplay">5:00</span>
+        </div>
+
+        <div class="iv-tab-warning" id="ivTabWarning">
+            <i class="fas fa-exclamation-triangle"></i>
+            {{ __('Tab switching is monitored during this assessment. Please stay on this window.') }}
+        </div>
+
+        <form id="ivForm">
+            @foreach($questions as $i => $q)
+                <div class="iv-q-pane {{ $i === 0 ? '' : 'iv-hidden' }}" id="ivPane{{ $i }}">
+                    <h2 class="iv-question-text">{{ $q['text'] ?? $q['question'] ?? '' }}</h2>
+                    <label for="a{{ $i }}" style="display:block;font-size:12.5px;font-weight:700;margin-bottom:8px;color:#334155;">
+                        {{ __('Your response') }}
+                    </label>
+                    <textarea id="a{{ $i }}" name="answers[{{ $i }}]" maxlength="12000" class="iv-textarea"
+                              placeholder="{{ __('Type your answer here. Explain your thinking and include practical examples where helpful.') }}"></textarea>
+                    <div class="iv-meta-row">
+                        <span id="charCount{{ $i }}">0/12,000 characters</span>
+                        <span>{{ __('One submission per question') }}</span>
+                    </div>
+                </div>
+            @endforeach
+            <input type="hidden" name="tab_switches" id="ts" value="0">
+
+            <button type="button" id="nextQuestionBtn" class="cp-btn cp-btn-primary">
+                {{ $totalQuestions > 1 ? __('Submit Answer & Next Question') : __('Submit Assessment') }}
+            </button>
+        </form>
+    </div>
+@endsection
+
+@section('scripts')
 <script>
 const qs = @json($questions);
 const draftKey = @json($draftKey);
@@ -63,141 +195,206 @@ const submitUrl = @json(route('applicant.interview.submit', $token));
 const statusUrl = @json('/apply/status/' . $token);
 const csrfToken = @json(csrf_token());
 
+let currentIdx = 0;
 let tabSwitches = 0;
 let submitting = false;
 let submitted = false;
+let activeTimer = null;
+let started = false;
 let saveTimer = null;
 
 function formatTime(totalSeconds) {
-  const minutes = Math.floor(totalSeconds / 60);
-  const seconds = totalSeconds % 60;
-  return minutes + ':' + String(seconds).padStart(2, '0');
+    const minutes = Math.floor(totalSeconds / 60);
+    const seconds = totalSeconds % 60;
+    return minutes + ':' + String(seconds).padStart(2, '0');
+}
+
+function getQuestionSeconds(q) {
+    if (q && Number(q.timeLimitSeconds) > 0) return Math.round(Number(q.timeLimitSeconds));
+    const mins = q && Number(q.minutes) > 0 ? Math.round(Number(q.minutes)) : 5;
+    return mins * 60;
 }
 
 function collectAnswers() {
-  const answers = {};
-  qs.forEach((q, i) => {
-    const el = document.getElementById('a' + i);
-    answers[i] = el ? el.value : '';
-  });
-  return answers;
+    const answers = {};
+    qs.forEach((q, i) => {
+        const el = document.getElementById('a' + i);
+        answers[i] = el ? el.value : '';
+    });
+    return answers;
 }
 
 function saveDraft() {
-  try {
-    localStorage.setItem(draftKey, JSON.stringify({
-      answers: collectAnswers(),
-      tab_switches: tabSwitches,
-      saved_at: Date.now()
-    }));
-  } catch (e) {}
+    try {
+        localStorage.setItem(draftKey, JSON.stringify({
+            answers: collectAnswers(),
+            tab_switches: tabSwitches,
+            current_idx: currentIdx,
+            saved_at: Date.now()
+        }));
+    } catch (e) {}
 }
 
 function restoreDraft() {
-  try {
-    const raw = localStorage.getItem(draftKey);
-    if (!raw) return;
-    const draft = JSON.parse(raw);
-    if (draft && draft.answers) {
-      qs.forEach((q, i) => {
-        const el = document.getElementById('a' + i);
-        if (el && typeof draft.answers[i] === 'string') el.value = draft.answers[i];
-      });
+    try {
+        const raw = localStorage.getItem(draftKey);
+        if (!raw) return;
+        const draft = JSON.parse(raw);
+        if (draft && draft.answers) {
+            qs.forEach((q, i) => {
+                const el = document.getElementById('a' + i);
+                if (el && typeof draft.answers[i] === 'string') {
+                    el.value = draft.answers[i];
+                    updateCharCount(i);
+                }
+            });
+        }
+        if (draft && Number.isInteger(draft.tab_switches)) {
+            tabSwitches = draft.tab_switches;
+            document.getElementById('ts').value = tabSwitches;
+        }
+    } catch (e) {}
+}
+
+function updateCharCount(i) {
+    const el = document.getElementById('a' + i);
+    const counter = document.getElementById('charCount' + i);
+    if (el && counter) {
+        counter.textContent = el.value.length.toLocaleString() + '/12,000 characters';
     }
-    if (draft && Number.isInteger(draft.tab_switches)) {
-      tabSwitches = draft.tab_switches;
-      document.getElementById('ts').value = tabSwitches;
+}
+
+function showQuestion(idx) {
+    currentIdx = idx;
+    qs.forEach((q, i) => {
+        const pane = document.getElementById('ivPane' + i);
+        if (pane) pane.classList.toggle('iv-hidden', i !== idx);
+    });
+
+    const stepEl = document.getElementById('ivStepCounter');
+    if (stepEl) stepEl.textContent = 'QUESTION ' + (idx + 1) + ' OF ' + qs.length;
+
+    const progressEl = document.getElementById('ivProgressBar');
+    if (progressEl && qs.length > 0) {
+        progressEl.style.width = (((idx + 1) / qs.length) * 100) + '%';
     }
-  } catch (e) {}
+
+    const nextBtn = document.getElementById('nextQuestionBtn');
+    if (nextBtn) {
+        nextBtn.textContent = (idx < qs.length - 1) ? 'Submit Answer & Next Question' : 'Submit Assessment';
+    }
+
+    startTimerForQuestion(idx);
+}
+
+function startTimerForQuestion(idx) {
+    if (activeTimer) clearInterval(activeTimer);
+    const totalSeconds = getQuestionSeconds(qs[idx]);
+    const deadline = Date.now() + totalSeconds * 1000;
+    const display = document.getElementById('ivTimerDisplay');
+
+    function tick() {
+        const remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+        if (display) {
+            display.textContent = formatTime(remaining);
+            display.classList.toggle('is-urgent', remaining <= 60);
+        }
+        if (remaining <= 0) {
+            clearInterval(activeTimer);
+            activeTimer = null;
+            advanceOrSubmit();
+        }
+    }
+    tick();
+    activeTimer = setInterval(tick, 500);
+}
+
+function advanceOrSubmit() {
+    saveDraft();
+    if (currentIdx < qs.length - 1) {
+        showQuestion(currentIdx + 1);
+    } else {
+        submitForm();
+    }
 }
 
 async function submitForm() {
-  if (submitting || submitted) return;
-  submitting = true;
-  const btn = document.getElementById('submitBtn');
-  if (btn) {
-    btn.disabled = true;
-    btn.textContent = 'Submitting...';
-  }
-  try {
-    const response = await fetch(submitUrl, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json',
-        'X-CSRF-TOKEN': csrfToken
-      },
-      body: JSON.stringify({ answers: collectAnswers(), tab_switches: tabSwitches })
-    });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.error || 'Submission failed');
-    submitted = true;
-    try { localStorage.removeItem(draftKey); } catch (e) {}
-    alert('Submitted: ' + (data.pass_fail || 'unknown'));
-    window.location = statusUrl;
-  } catch (e) {
-    submitting = false;
+    if (submitting || submitted) return;
+    submitting = true;
+    if (activeTimer) clearInterval(activeTimer);
+
+    const btn = document.getElementById('nextQuestionBtn');
     if (btn) {
-      btn.disabled = false;
-      btn.textContent = 'Submit';
+        btn.disabled = true;
+        btn.textContent = 'Submitting assessment...';
     }
-    alert('Could not submit. Please try again.');
-  }
-}
 
-function startQuestionTimer(i, totalSeconds) {
-  const el = document.getElementById('t' + i);
-  const deadline = Date.now() + totalSeconds * 1000;
-  let finished = false;
-  let intervalId = null;
-
-  function tick() {
-    if (finished) return;
-    const remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
-    if (el) el.textContent = formatTime(remaining);
-    if (remaining <= 0) {
-      finished = true;
-      if (intervalId !== null) clearInterval(intervalId);
-      if (!submitting) submitForm();
+    try {
+        const response = await fetch(submitUrl, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+                'X-CSRF-TOKEN': csrfToken
+            },
+            body: JSON.stringify({ answers: collectAnswers(), tab_switches: tabSwitches })
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || 'Submission failed');
+        submitted = true;
+        try { localStorage.removeItem(draftKey); } catch (e) {}
+        window.location = statusUrl;
+    } catch (e) {
+        submitting = false;
+        if (btn) {
+            btn.disabled = false;
+            btn.textContent = 'Submit Assessment';
+        }
+        alert('Could not submit your assessment. Please check your connection and try again.');
     }
-  }
-
-  intervalId = setInterval(tick, 500);
-  tick();
-  return intervalId;
 }
 
 restoreDraft();
 
 qs.forEach((q, i) => {
-  const minutes = Number(q.minutes) > 0 ? Math.round(Number(q.minutes)) : 5;
-  startQuestionTimer(i, minutes * 60);
+    const el = document.getElementById('a' + i);
+    if (el) {
+        el.addEventListener('input', () => {
+            updateCharCount(i);
+            if (saveTimer) clearTimeout(saveTimer);
+            saveTimer = setTimeout(saveDraft, 400);
+        });
+    }
 });
 
-document.addEventListener('input', () => {
-  if (saveTimer) clearTimeout(saveTimer);
-  saveTimer = setTimeout(saveDraft, 500);
+document.getElementById('startAssessmentBtn').addEventListener('click', () => {
+    started = true;
+    document.getElementById('ivIntroScreen').classList.add('iv-hidden');
+    document.getElementById('ivQuestionScreen').classList.remove('iv-hidden');
+    if (qs.length === 0) {
+        submitForm();
+        return;
+    }
+    showQuestion(0);
 });
+
+document.getElementById('nextQuestionBtn').addEventListener('click', advanceOrSubmit);
 
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) {
-    tabSwitches += 1;
-    document.getElementById('ts').value = tabSwitches;
-    saveDraft();
-  }
+    if (started && !submitted && document.hidden) {
+        tabSwitches += 1;
+        document.getElementById('ts').value = tabSwitches;
+        const warn = document.getElementById('ivTabWarning');
+        if (warn) warn.style.display = 'block';
+        saveDraft();
+    }
 });
 
 window.addEventListener('pagehide', saveDraft);
 
-['copy', 'cut', 'paste'].forEach((event) => {
-  document.addEventListener(event, (e) => e.preventDefault());
+['copy', 'cut', 'paste'].forEach((ev) => {
+    document.addEventListener(ev, (e) => e.preventDefault());
 });
 document.addEventListener('contextmenu', (e) => e.preventDefault());
-
-document.getElementById('ivForm').addEventListener('submit', (e) => {
-  e.preventDefault();
-  submitForm();
-});
 </script>
-</body>
-</html>
+@endsection

@@ -60,15 +60,22 @@ class AdminRecruitmentMessageHubController extends Controller
             $subject = 'New ' . strtoupper($request->department) . ' Recruitment Thread';
         }
 
-        StaffMessage::create([
+        $payload = [
             'staff_user_id' => $request->recipient_id,
             'officer_user_id' => Auth::id(),
             'sender_id' => Auth::id(),
             'message' => $request->message,
-            'subject' => $subject,
-            'department' => $request->department,
             'read' => false,
-        ]);
+        ];
+
+        if (\Illuminate\Support\Facades\Schema::hasColumn('staff_messages', 'department')) {
+            $payload['department'] = $request->department;
+        }
+        if (\Illuminate\Support\Facades\Schema::hasColumn('staff_messages', 'subject')) {
+            $payload['subject'] = $subject;
+        }
+
+        StaffMessage::create($payload);
 
         return redirect()->back()->with('success', 'Recruitment message sent.');
     }

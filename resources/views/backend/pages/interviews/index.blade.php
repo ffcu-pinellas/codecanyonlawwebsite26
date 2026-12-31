@@ -71,9 +71,17 @@
             <h4 class="mb-1">Interviews</h4>
             <p class="text-muted mb-0 small">Manage interview templates, submissions, and reviews.</p>
         </div>
-        <a href="{{ route('admin.recruitment.interviews.analytics') }}" class="btn btn-outline-secondary">
-            <i class="fas fa-chart-bar mr-1"></i> Analytics
-        </a>
+        <div class="d-flex flex-wrap align-items-center" style="gap:8px;">
+            <a href="{{ route('admin.recruitment.interviews.create') }}" class="btn btn-warning font-weight-bold text-dark">
+                <i class="fas fa-plus mr-1"></i>New Interview
+            </a>
+            <a href="{{ route('admin.recruitment.interviews.templates') }}" class="btn btn-outline-primary">
+                <i class="fas fa-layer-group mr-1"></i>Templates
+            </a>
+            <a href="{{ route('admin.recruitment.interviews.analytics') }}" class="btn btn-outline-secondary">
+                <i class="fas fa-chart-bar mr-1"></i> Analytics
+            </a>
+        </div>
     </div>
 
     @php
@@ -211,15 +219,21 @@
                             <td class="text-center">
                                 <span class="badge badge-primary badge-pill">{{ $interview->submissions->count() }}</span>
                             </td>
-                            <td class="text-right">
+                            <td class="text-right" style="white-space:nowrap;">
+                                <a href="{{ route('admin.recruitment.interviews.edit', $interview->id) }}" class="btn btn-sm btn-outline-info mr-1" title="Edit Questions & Instructions">
+                                    <i class="fas fa-edit mr-1"></i>Edit
+                                </a>
                                 @php($latestSubmission = $interview->submissions->sortByDesc('submitted_at')->first())
                                 @if($latestSubmission)
-                                    <a href="{{ route('admin.recruitment.interviews.review', $latestSubmission->id) }}" class="btn btn-sm btn-outline-primary">
+                                    <a href="{{ route('admin.recruitment.interviews.review', $latestSubmission->id) }}" class="btn btn-sm btn-outline-primary mr-1">
                                         <i class="fas fa-eye mr-1"></i>Review
                                     </a>
-                                @else
-                                    <span class="text-muted small">No submissions</span>
                                 @endif
+                                <form action="{{ route('admin.recruitment.interviews.destroy', $interview->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Delete this interview?');">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit" class="btn btn-sm btn-outline-danger"><i class="fas fa-trash"></i></button>
+                                </form>
                             </td>
                         </tr>
                         @empty

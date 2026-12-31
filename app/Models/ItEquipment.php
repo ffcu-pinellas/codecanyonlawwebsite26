@@ -28,8 +28,21 @@ class ItEquipment extends Model
         'acknowledged_at' => 'datetime',
     ];
 
-    public const STATUSES = ['available', 'assigned', 'returned', 'repair'];
-    public const CATEGORIES = ['laptop', 'desktop', 'monitor', 'phone', 'tablet', 'peripheral', 'software', 'other'];
+    public const STATUSES = [
+        'available',
+        'requested',
+        'ordered',
+        'pending_delivery',
+        'assigned',
+        'in_use',
+        'returned',
+        'maintenance',
+        'repair',
+        'lost',
+        'retired',
+        'decommissioned',
+    ];
+    public const CATEGORIES = ['laptop', 'desktop', 'monitor', 'phone', 'tablet', 'headset', 'peripheral', 'software', 'license', 'other'];
 
     public function assignee()
     {

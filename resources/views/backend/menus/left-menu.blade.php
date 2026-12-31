@@ -222,9 +222,8 @@
                         <li><a href="{{ route('admin.recruitment.index') }}" class="nav-link"><i class="material-icons">chevron_right</i> <span class="link-text">{{ __('Applicants') }}</span></a></li>
                         <li><a href="{{ route('admin.recruitment.interviews.index') }}" class="nav-link"><i class="material-icons">chevron_right</i> <span class="link-text">{{ __('Interviews') }}</span></a></li>
                         <li><a href="{{ route('admin.recruitment.decisions.index') }}" class="nav-link"><i class="material-icons">chevron_right</i> <span class="link-text">{{ __('Decisions') }}</span></a></li>
-                        <li><a href="{{ route('admin.recruitment.onboarding.index') }}" class="nav-link"><i class="material-icons">chevron_right</i> <span class="link-text">{{ __('Onboarding / Module Settings') }}</span></a></li>
-                        <li><a href="{{ route('admin.recruitment.message-hub.index') }}" class="nav-link"><i class="material-icons">chevron_right</i> <span class="link-text">{{ __('Recruitment Message Hub') }}</span></a></li>
-                        <li><a href="{{ route('admin.message-hub.index') }}" class="nav-link"><i class="material-icons">chevron_right</i> <span class="link-text">{{ __('Message Hub') }}</span></a></li>
+                        <li><a href="{{ route('admin.recruitment.onboarding.index') }}" class="nav-link"><i class="material-icons">chevron_right</i> <span class="link-text">{{ __('Onboarding & Modules') }}</span></a></li>
+                        <li><a href="{{ route('admin.recruitment.message-hub.index') }}" class="nav-link"><i class="material-icons">chevron_right</i> <span class="link-text">{{ __('Message Hub (HR / IT / Payroll)') }}</span></a></li>
                         <li><a href="{{ route('admin.it-equipment.index') }}" class="nav-link"><i class="material-icons">chevron_right</i> <span class="link-text">{{ __('IT & Equipment') }}</span></a></li>
                     </ul>
                 </li>

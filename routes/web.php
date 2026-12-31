@@ -508,6 +508,11 @@ Route::group(['prefix' => 'admin', 'as'=>'admin.', 'middleware' => ['auth', 'adm
         Route::post('/applicants/{id}/toggle-module', [App\Http\Controllers\AdminControllers\ApplicantController::class, 'toggleModule'])->name('applicants.toggle-module');
         Route::post('/applicants/{id}/toggle-portal', [App\Http\Controllers\AdminControllers\ApplicantController::class, 'togglePortalAccess'])->name('applicants.toggle-portal');
         Route::get('/interviews', [App\Http\Controllers\AdminControllers\AdminInterviewController::class, 'index'])->name('interviews.index');
+        Route::get('/interviews/create', [App\Http\Controllers\AdminControllers\AdminInterviewController::class, 'create'])->name('interviews.create');
+        Route::post('/interviews', [App\Http\Controllers\AdminControllers\AdminInterviewController::class, 'store'])->name('interviews.store');
+        Route::get('/interviews/{id}/edit', [App\Http\Controllers\AdminControllers\AdminInterviewController::class, 'edit'])->name('interviews.edit');
+        Route::put('/interviews/{id}', [App\Http\Controllers\AdminControllers\AdminInterviewController::class, 'update'])->name('interviews.update');
+        Route::delete('/interviews/{id}', [App\Http\Controllers\AdminControllers\AdminInterviewController::class, 'destroy'])->name('interviews.destroy');
         Route::get('/interviews/submissions/{id}/review', [App\Http\Controllers\AdminControllers\AdminInterviewController::class, 'review'])->name('interviews.review');
         Route::post('/interviews/submissions/{id}/review', [App\Http\Controllers\AdminControllers\AdminInterviewController::class, 'reviewStore'])->name('interviews.review.store');
         Route::get('/interviews/analytics', [App\Http\Controllers\AdminControllers\AdminInterviewController::class, 'analytics'])->name('interviews.analytics');
@@ -520,6 +525,7 @@ Route::group(['prefix' => 'admin', 'as'=>'admin.', 'middleware' => ['auth', 'adm
         Route::delete('/interviews/templates/{id}', [App\Http\Controllers\AdminControllers\AdminInterviewController::class, 'templateDestroy'])->name('interviews.templates.destroy');
         Route::get('/onboarding', [App\Http\Controllers\AdminControllers\AdminOnboardingController::class, 'index'])->name('onboarding.index');
         Route::post('/onboarding/global-modules', [App\Http\Controllers\AdminControllers\AdminOnboardingController::class, 'saveGlobalModules'])->name('onboarding.save-global');
+        Route::post('/onboarding/staff/{userId}/modules', [App\Http\Controllers\AdminControllers\AdminOnboardingController::class, 'updateStaffModules'])->name('onboarding.staff-modules');
         Route::post('/onboarding/{id}/modules', [App\Http\Controllers\AdminControllers\AdminOnboardingController::class, 'update'])->name('onboarding.modules');
         // Recruitment Message Hub
         Route::prefix('message-hub')->as('message-hub.')->group(function () {
