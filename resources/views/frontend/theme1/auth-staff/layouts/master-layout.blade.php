@@ -145,26 +145,30 @@
 
             <!-- Profile -->
             <div class="dropdown">
+            @php $__staffUser = Auth::user(); @endphp
                 <button class="staff-user-menu-toggle" type="button" id="staffUserMenuDropdown"
                         data-toggle="dropdown" aria-haspopup="true" aria-expanded="false"
                         aria-label="{{ __('Account menu') }}">
-                    @if (Laravel\Jetstream\Jetstream::managesProfilePhotos() && Auth::user()?->profile_photo_path)
+                    @if ($__staffUser && Laravel\Jetstream\Jetstream::managesProfilePhotos() && $__staffUser?->profile_photo_path)
                         <span class="staff-user-avatar">
-                            <img src="{{ Storage::url(Auth::user()->profile_photo_path) }}" alt="{{ Auth::user()->name }}">
+                            <img src="{{ Storage::url($__staffUser->profile_photo_path) }}" alt="{{ $__staffUser->name }}">
                         </span>
+                    @elseif ($__staffUser)
+                        <span class="staff-user-avatar">{{ strtoupper(substr($__staffUser->name, 0, 1)) }}</span>
                     @else
-                        <span class="staff-user-avatar">{{ strtoupper(substr(Auth::user()->name, 0, 1)) }}</span>
+                        <span class="staff-user-avatar">{{ strtoupper(substr(config('app.name', 'Portal'), 0, 1)) }}</span>
                     @endif
                     <span class="staff-user-meta">
-                        <strong>{{ Auth::user()->name }}</strong>
-                        <small>{{ Auth::user()->staffDetail?->staff_id ?: __('Staff') }}</small>
+                        <strong>{{ $__staffUser ? $__staffUser->name : __('Guest') }}</strong>
+                        <small>{{ $__staffUser ? ($__staffUser->staffDetail?->staff_id ?: __('Staff')) : __('Guest') }}</small>
                     </span>
                 </button>
 
                 <div class="dropdown-menu dropdown-menu-right" aria-labelledby="staffUserMenuDropdown">
+                    @if ($__staffUser)
                     <div class="staff-user-menu__identity">
-                        <strong>{{ Auth::user()->name }}</strong>
-                        <small>{{ Auth::user()->email }}</small>
+                        <strong>{{ $__staffUser->name }}</strong>
+                        <small>{{ $__staffUser->email }}</small>
                     </div>
                     <a class="dropdown-item" href="{{ route('staff.dashboard') }}"><i class="fas fa-tachometer-alt"></i>{{ __('Staff Dashboard') }}</a>
                     <a class="dropdown-item" href="{{ route('staff.tasks.index') }}"><i class="fas fa-tasks"></i>{{ __('Assigned Tasks') }}</a>
@@ -180,6 +184,7 @@
                             <i class="fas fa-sign-out-alt"></i>{{ __('Sign Out') }}
                         </a>
                     </form>
+                    @endif
                 </div>
             </div>
         </div>
