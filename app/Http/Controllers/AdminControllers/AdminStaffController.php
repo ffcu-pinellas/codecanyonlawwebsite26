@@ -95,12 +95,26 @@ class AdminStaffController extends Controller
     /**
      * Show form to create staff
      */
-    public function create()
+    public function create(Request $request)
     {
         try {
             $title = __('Add Staff Member');
             $officers = User::role('admin')->get();
             $staff = null;
+
+            if ($request->filled('applicant_id')) {
+                $applicant = \App\Models\Applicant::find($request->applicant_id);
+                if ($applicant) {
+                    $staff = new User([
+                        'name' => $applicant->name,
+                        'email' => $applicant->email,
+                        'phone' => $applicant->phone,
+                    ]);
+                    $staff->setRelation('staffDetail', new StaffDetail([
+                        'position' => $applicant->position_applied,
+                    ]));
+                }
+            }
 
             return view('backend.pages.staff.form', compact('title', 'officers', 'staff'));
         } catch (\Throwable $e) {

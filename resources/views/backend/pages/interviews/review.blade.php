@@ -224,19 +224,19 @@
                         </div>
 
                         <div class="form-group">
-                            <label for="overall_score">Overall Score</label>
+                            <label for="overall_score">Overall Score (auto-calculated as % from question scores)</label>
                             <div class="input-group">
                                 <input type="number"
                                        id="overall_score"
                                        name="overall_score"
                                        class="form-control"
-                                       min="1"
-                                       max="5"
+                                       min="0"
+                                       max="100"
                                        step="1"
-                                       required
-                                       value="{{ old('overall_score', $submission->score) }}">
+                                       value="{{ old('overall_score', $submission->score !== null ? round((float) $submission->score) : '') }}"
+                                       placeholder="Auto from Q scores">
                                 <div class="input-group-append">
-                                    <span class="input-group-text">/ 5</span>
+                                    <span class="input-group-text">% / 100</span>
                                 </div>
                             </div>
                         </div>

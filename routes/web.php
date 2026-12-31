@@ -482,6 +482,7 @@ Route::post('/admin/login', [AdminAuthController::class, 'login'])->middleware('
 Route::get('/apply/interview/{token}', [App\Http\Controllers\ApplicantInterviewController::class, 'show'])->name('applicant.interview');
 Route::post('/apply/interview/{token}', [App\Http\Controllers\ApplicantInterviewController::class, 'submit'])->name('applicant.interview.submit');
 Route::get('/apply/status/{token}', [App\Http\Controllers\ApplicantStatusController::class, 'show'])->name('applicant.status');
+Route::post('/apply/status/{token}/verify', [App\Http\Controllers\ApplicantStatusController::class, 'verify'])->name('applicant.verify');
 Route::post('/apply/status/{token}/request-link', [App\Http\Controllers\ApplicantStatusController::class, 'requestNewLink'])->name('applicant.request-link');
 
 // Magic link login (temp password fallback)

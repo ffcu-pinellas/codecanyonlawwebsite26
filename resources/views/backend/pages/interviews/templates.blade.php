@@ -64,11 +64,11 @@
                     <div class="mb-3">
                         <small class="text-muted d-block mb-1">Questions ({{ count($template->questions ?? []) }})</small>
                         <ul class="questions-list">
-                            @foreach($template->questions ?? [] as $q)
-                            <li>{{ \Illuminate\Support\Str::limit($q['q'], 80) }} <span class="text-muted small">({{ $q['minutes'] ?? 5 }} min)</span></li>
+                            @forelse($template->questions ?? [] as $q)
+                            <li>{{ \Illuminate\Support\Str::limit($q['q'] ?? $q['question'] ?? '', 80) }} <span class="text-muted small">({{ $q['minutes'] ?? 5 }} min)</span></li>
                             @empty
                             <li class="text-muted small">No questions defined.</li>
-                            @endforeach
+                            @endforelse
                         </ul>
                     </div>
                     <div class="mb-2">

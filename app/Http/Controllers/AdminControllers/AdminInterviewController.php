@@ -13,8 +13,9 @@ class AdminInterviewController extends Controller
     public function index()
     {
         $interviews = Interview::with('template', 'submissions')->latest()->get();
+        $submissions = InterviewSubmission::with('applicant', 'interview')->latest('submitted_at')->get();
         $templates = InterviewTemplate::all();
-        return view('backend.pages.interviews.index', compact('interviews', 'templates'));
+        return view('backend.pages.interviews.index', compact('interviews', 'submissions', 'templates'));
     }
 
     public function create()
@@ -133,17 +134,66 @@ class AdminInterviewController extends Controller
 
     public function reviewStore(Request $request, $id)
     {
-        $submission = InterviewSubmission::findOrFail($id);
-        $submission->scores = $request->input('scores', []);
+        $submission = InterviewSubmission::with('applicant', 'interview')->findOrFail($id);
+        $rawScores = (array) $request->input('scores', []);
+        $numericScores = array_map('floatval', array_filter($rawScores, fn ($v) => $v !== null && $v !== ''));
+
+        // Correlate per-question 1–5 scores cleanly into a 0–100 percentage score
+        if (!empty($numericScores)) {
+            $maxPossible = count($numericScores) * 5;
+            $percentScore = round((array_sum($numericScores) / $maxPossible) * 100, 2);
+        } else {
+            $rawOverall = (float) $request->input('overall_score', 0);
+            $percentScore = $rawOverall <= 5 ? round(($rawOverall / 5) * 100, 2) : min(100, round($rawOverall, 2));
+        }
+
+        $passFail = $request->input('pass_fail', $percentScore >= 70 ? 'pass' : 'fail');
+
+        $submission->scores = $rawScores;
         $submission->reviewer_notes = $request->input('reviewer_comments');
-        $submission->score = $request->input('overall_score');
-        $submission->pass_fail = $request->input('pass_fail', $submission->pass_fail);
+        $submission->score = $percentScore;
+        $submission->pass_fail = $passFail;
         $submission->reviewed_by = \Illuminate\Support\Facades\Auth::id();
         $submission->reviewed_at = now();
         $submission->status = 'reviewed';
         $submission->save();
 
-        return redirect()->route('admin.recruitment.interviews.index')->with('success', 'Review saved.');
+        // Sync score & status onto the Applicant record
+        if ($submission->applicant) {
+            $applicant = $submission->applicant;
+            $applicant->score = $percentScore;
+            $applicant->decision_notes = $request->input('reviewer_comments') ?: $applicant->decision_notes;
+            if (in_array($applicant->status, ['under_review', 'interview_pending', 'interview_submitted'])) {
+                $applicant->status = $passFail === 'pass' ? 'approved' : 'on_hold';
+            }
+            $applicant->decided_by = \Illuminate\Support\Facades\Auth::id();
+            $applicant->decided_at = now();
+            $applicant->save();
+
+            // Send review-completed email to applicant using company layout
+            try {
+                $appName = config('app.name', 'Your CPA Expert');
+                $portalUrl = url('/apply/status/' . $applicant->token);
+                $html = view('emails.layouts.base', [
+                    'appName' => $appName,
+                    'app_url' => config('app.url'),
+                    'companyLogoHtml' => '<strong>' . e($appName) . '</strong>',
+                    'companyAddress' => config('app.address', '702 Philadelphia Avenue, Holladay, Utah'),
+                    'companyPhone' => config('app.phone', ''),
+                    'companyEmail' => config('app.email', 'info@yourcpaexpert.store'),
+                    'slot' => '<h2 style="color:#111827;margin-top:0;">Assessment Review Complete</h2>'
+                        . '<p style="color:#374151;line-height:1.6;">Hello ' . e($applicant->name) . ',</p>'
+                        . '<p style="color:#374151;line-height:1.6;">Our recruitment team has completed reviewing your <strong>' . e($submission->interview?->title ?? 'interview assessment') . '</strong>.</p>'
+                        . '<p style="color:#374151;line-height:1.6;"><strong>Status:</strong> ' . e(ucfirst(str_replace('_', ' ', $applicant->status))) . '<br><strong>Score:</strong> ' . number_format($percentScore, 0) . '%</p>'
+                        . '<p style="margin:24px 0;"><a href="' . e($portalUrl) . '" style="background:#1e3a8a;color:#ffffff;text-decoration:none;padding:12px 24px;border-radius:6px;font-weight:700;">Check Application Status</a></p>',
+                ])->render();
+                \Illuminate\Support\Facades\Mail::html($html, function ($m) use ($applicant, $appName) {
+                    $m->to($applicant->email, $applicant->name)->subject("Your Application Review Update | {$appName}");
+                });
+            } catch (\Throwable $e) {}
+        }
+
+        return redirect()->route('admin.recruitment.interviews.index')->with('success', "Review saved ({$percentScore}%). Applicant notified by email.");
     }
 
     public function analytics()

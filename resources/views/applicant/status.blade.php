@@ -11,8 +11,8 @@
         margin-bottom: 20px;
     }
     .cp-meta-item {
-        background: #f8fafc;
-        border: 1px solid #e2e8f0;
+        background: #11151e;
+        border: 1px solid #28303f;
         border-radius: 10px;
         padding: 12px 14px;
     }
@@ -21,13 +21,13 @@
         font-weight: 700;
         text-transform: uppercase;
         letter-spacing: 0.6px;
-        color: #64748b;
+        color: #94a3b8;
         margin-bottom: 4px;
     }
     .cp-meta-value {
         font-size: 14.5px;
         font-weight: 600;
-        color: #0f172a;
+        color: #ffffff;
     }
     .cp-status-pill {
         display: inline-block;
@@ -36,16 +36,17 @@
         font-size: 12px;
         font-weight: 700;
         text-transform: capitalize;
-        background: #e0e7ff;
-        color: #3730a3;
+        background: rgba(254, 204, 86, 0.16);
+        color: #fecc56;
+        border: 1px solid rgba(254, 204, 86, 0.35);
     }
-    .cp-status-approved { background: #dcfce7; color: #166534; }
-    .cp-status-rejected, .cp-status-not_selected { background: #fee2e2; color: #991b1b; }
-    .cp-status-on_hold { background: #fef3c7; color: #92400e; }
+    .cp-status-approved { background: rgba(34, 197, 94, 0.16); color: #4ade80; border-color: rgba(34, 197, 94, 0.35); }
+    .cp-status-interview_submitted { background: rgba(56, 189, 248, 0.16); color: #7dd3fc; border-color: rgba(56, 189, 248, 0.35); }
+    .cp-status-rejected, .cp-status-not_selected { background: rgba(239, 68, 68, 0.16); color: #fca5a5; border-color: rgba(239, 68, 68, 0.35); }
     .cp-alert-expiry {
-        background: #fffbeb;
-        border: 1px solid #fde68a;
-        color: #92400e;
+        background: rgba(254, 204, 86, 0.08);
+        border: 1px solid rgba(254, 204, 86, 0.25);
+        color: #fde68a;
         padding: 12px 14px;
         border-radius: 10px;
         font-size: 13px;
@@ -57,9 +58,9 @@
 @endsection
 
 @section('content')
-    <span class="cp-kicker">{{ __('Candidate Access') }}</span>
+    <span class="cp-kicker">{{ __('Application Tracker') }}</span>
     <h1 class="cp-title">{{ __('Application Status') }}</h1>
-    <p class="cp-subtitle">{{ __('Welcome,') }} <strong>{{ strtoupper($applicant->name) }}</strong>. {{ __('Track your application progress and assessment details below.') }}</p>
+    <p class="cp-subtitle">{{ __('Welcome,') }} <strong style="color:#ffffff;">{{ strtoupper($applicant->name) }}</strong>. {{ __('Track your application progress and assessment details below.') }}</p>
 
     <div class="cp-meta-grid">
         <div class="cp-meta-item">
@@ -86,15 +87,15 @@
 
     @if(!is_null($applicant->score))
         <div class="cp-panel">
-            <div class="cp-meta-label">{{ __('Overall Score') }}</div>
-            <div style="font-size:22px;font-weight:800;color:#0f172a;">{{ $applicant->score }} / 100</div>
+            <div class="cp-meta-label">{{ __('Overall Assessment Score') }}</div>
+            <div style="font-size:24px;font-weight:800;color:#fecc56;">{{ number_format((float) $applicant->score, 0) }}% <span style="font-size:13px;color:#94a3b8;font-weight:500;">({{ number_format((float) $applicant->score, 2) }} / 100)</span></div>
         </div>
     @endif
 
     @if($applicant->decision_notes)
         <div class="cp-panel">
-            <div class="cp-meta-label">{{ __('Recruitment Team Notes') }}</div>
-            <div style="font-size:14px;color:#334155;">{{ $applicant->decision_notes }}</div>
+            <div class="cp-meta-label">{{ __('Recruitment Team Feedback') }}</div>
+            <div style="font-size:14px;color:#e2e8f0;white-space:pre-line;">{{ $applicant->decision_notes }}</div>
         </div>
     @endif
 
@@ -107,21 +108,27 @@
             }
         @endphp
         <div class="cp-panel">
-            <div class="cp-meta-label" style="color:#4f46e5;">{{ __('Assigned Assessment') }}</div>
-            <h3 style="margin:4px 0 6px;font-size:18px;font-weight:700;">{{ $interview->title }}</h3>
-            <p style="margin:0 0 14px;font-size:13.5px;color:#64748b;">
+            <div class="cp-meta-label" style="color:#fecc56;">{{ __('Assigned Assessment') }}</div>
+            <h3 style="margin:4px 0 6px;font-size:18px;font-weight:700;color:#ffffff;">{{ $interview->title }}</h3>
+            <p style="margin:0 0 14px;font-size:13.5px;color:#94a3b8;">
                 <i class="far fa-clock"></i>
                 {{ count($qList) }} {{ __('questions') }} &middot; {{ $totalMins }} {{ __('minutes total') }}
             </p>
             @if($submission)
-                <div style="color:#16a34a;font-weight:600;font-size:14px;">
+                <div style="color:#4ade80;font-weight:600;font-size:14px;">
                     <i class="fas fa-check-circle"></i>
                     {{ __('Submitted on') }} {{ $submission->submitted_at?->format('M d, Y h:i A') }}
                 </div>
                 @if(!is_null($submission->score))
-                    <div style="margin-top:6px;font-size:14px;">
-                        <strong>{{ __('Assessment Score:') }}</strong> {{ $submission->score }} / 100
+                    <div style="margin-top:8px;font-size:14px;color:#e2e8f0;">
+                        <strong>{{ __('Assessment Score:') }}</strong>
+                        <span style="color:#fecc56;font-weight:700;">{{ number_format((float) $submission->score, 0) }}%</span>
+                        @if($submission->pass_fail)
+                            &middot; <span style="text-transform:uppercase;font-size:12px;font-weight:700;color:{{ $submission->pass_fail === 'pass' ? '#4ade80' : '#fca5a5' }};">{{ $submission->pass_fail }}</span>
+                        @endif
                     </div>
+                @else
+                    <div style="margin-top:6px;font-size:13px;color:#94a3b8;">{{ __('Your responses are currently under review by our recruitment team.') }}</div>
                 @endif
             @else
                 <a href="{{ route('applicant.interview', $applicant->token) }}" class="cp-btn cp-btn-primary">

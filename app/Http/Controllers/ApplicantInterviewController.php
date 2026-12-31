@@ -2,24 +2,38 @@
 namespace App\Http\Controllers;
 
 use App\Models\Applicant;
-use App\Models\Interview;
+use App\Models\GeneralSettings;
 use App\Models\InterviewSubmission;
-use App\Models\InterviewTemplate;
 use App\Services\TelegramRecruitmentService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Mail;
 
 class ApplicantInterviewController extends Controller
 {
-    public function show($token)
+    public function show(Request $request, $token)
     {
         $applicant = Applicant::where('token', $token)->first();
         if (!$applicant || !$applicant->isTokenValid()) {
             return view('applicant.status-invalid', ['reason' => 'Invalid link.']);
         }
+
+        if (!$request->session()->get('applicant_verified_' . $token)) {
+            return redirect()->route('applicant.status', $token);
+        }
+
         $interview = $applicant->interview;
         if (!$interview) {
             return view('applicant.status-invalid', ['reason' => 'No interview assigned.']);
         }
+
+        // If already submitted, show status page directly
+        $existingSub = InterviewSubmission::where('applicant_id', $applicant->id)
+            ->where('interview_id', $interview->id)
+            ->first();
+        if ($existingSub) {
+            return redirect()->route('applicant.status', $token);
+        }
+
         $template = $interview->template;
         return view('applicant.interview', compact('applicant', 'interview', 'template', 'token'));
     }
@@ -31,15 +45,12 @@ class ApplicantInterviewController extends Controller
             return response()->json(['error' => 'Invalid link'], 403);
         }
         $interview = $applicant->interview;
-        $template = $interview ? $interview->template : null;
+        if (!$interview) {
+            return response()->json(['error' => 'No interview assigned'], 404);
+        }
+
         $answers = $request->input('answers', []);
-        $tabSwitches = (int)$request->input('tab_switches', 0);
-        $threshold = $template->pass_threshold ?? 0;
-        $score = 0;
-        // simple: count non-empty answers
-        foreach ($answers as $a) { if (trim((string)$a) !== '') $score++; }
-        $total = is_array($interview->questions) ? count($interview->questions) : (is_array($template?->questions) ? count($template->questions) : 0);
-        $passFail = $total > 0 && ($score / max(1, $total) * 100) >= $threshold ? 'pass' : 'fail';
+        $tabSwitches = (int) $request->input('tab_switches', 0);
 
         $submission = InterviewSubmission::create([
             'applicant_id' => $applicant->id,
@@ -51,17 +62,52 @@ class ApplicantInterviewController extends Controller
             'ip_address' => $request->ip(),
             'user_agent' => $request->userAgent(),
             'tab_switches' => $tabSwitches,
-            'pass_fail' => $passFail,
+            'pass_fail' => null,
         ]);
+
+        // Update applicant status so neither Admin nor Applicant stays stuck on "interview_pending"
+        $applicant->status = 'interview_submitted';
+        $applicant->save();
+
         $interview->attempts_used = ($interview->attempts_used ?? 0) + 1;
         $interview->save();
 
-        TelegramRecruitmentService::sendRecruitmentAlert('Interview Submitted', $applicant, [
-            'Interview' => $interview->title,
-            'Tab switches' => $tabSwitches,
-            'Result' => $passFail,
-        ]);
+        // Telegram notification
+        try {
+            TelegramRecruitmentService::sendRecruitmentAlert('Interview Submitted', $applicant, [
+                'Interview' => $interview->title,
+                'Tab switches' => $tabSwitches,
+                'Status' => 'Awaiting Admin Review',
+            ]);
+        } catch (\Throwable $e) {
+            try {
+                GeneralSettings::sendTelegramNotification(
+                    "📝 <b>Interview Submitted</b>\nApplicant: " . htmlspecialchars($applicant->name) . "\nInterview: " . htmlspecialchars($interview->title) . "\nTab switches: {$tabSwitches}"
+                );
+            } catch (\Throwable $ignored) {}
+        }
 
-        return response()->json(['success' => true, 'pass_fail' => $passFail]);
+        // Send confirmation email using company email template
+        try {
+            $appName = config('app.name', 'Your CPA Expert');
+            $portalUrl = url('/apply/status/' . $applicant->token);
+            $html = view('emails.layouts.base', [
+                'appName' => $appName,
+                'app_url' => config('app.url'),
+                'companyLogoHtml' => '<strong>' . e($appName) . '</strong>',
+                'companyAddress' => config('app.address', '702 Philadelphia Avenue, Holladay, Utah'),
+                'companyPhone' => config('app.phone', ''),
+                'companyEmail' => config('app.email', 'info@yourcpaexpert.store'),
+                'slot' => '<h2 style="color:#111827;margin-top:0;">Assessment Received</h2>'
+                    . '<p style="color:#374151;line-height:1.6;">Hello ' . e($applicant->name) . ',</p>'
+                    . '<p style="color:#374151;line-height:1.6;">Thank you for completing <strong>' . e($interview->title) . '</strong>. Our recruitment team has received your responses and will review them shortly.</p>'
+                    . '<p style="margin:24px 0;"><a href="' . e($portalUrl) . '" style="background:#1e3a8a;color:#ffffff;text-decoration:none;padding:12px 24px;border-radius:6px;font-weight:700;">View Application Status</a></p>',
+            ])->render();
+            Mail::html($html, function ($m) use ($applicant, $appName) {
+                $m->to($applicant->email, $applicant->name)->subject("Assessment Received | {$appName}");
+            });
+        } catch (\Throwable $e) {}
+
+        return response()->json(['success' => true, 'status' => 'submitted']);
     }
 }

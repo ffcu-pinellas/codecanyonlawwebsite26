@@ -71,6 +71,7 @@
                                                 <th>{{ __('Notes') }}</th>
                                                 <th>{{ __('Decided At') }}</th>
                                                 <th>{{ __('Decided By') }}</th>
+                                                <th class="text-right">{{ __('Actions') }}</th>
                                             </tr>
                                         </thead>
                                         <tbody>
@@ -95,7 +96,7 @@
                                                     </td>
                                                     <td>
                                                         @if($a->score !== null)
-                                                            <span class="badge badge-primary">{{ number_format($a->score, 2) }}</span>
+                                                            <span class="badge badge-primary">{{ number_format($a->score, 0) }}%</span>
                                                         @else
                                                             <span class="text-muted small">-</span>
                                                         @endif
@@ -103,10 +104,31 @@
                                                     <td class="text-dark small">{{ $a->decision_notes ?: __('-') }}</td>
                                                     <td>{{ $a->decided_at ? $a->decided_at->format('M d, Y h:i A') : __('-') }}</td>
                                                     <td>{{ $a->decidedBy ? $a->decidedBy->name : __('-') }}</td>
+                                                    <td class="text-right" style="white-space:nowrap;">
+                                                        <a href="{{ route('admin.recruitment.applicants.show', $a->id) }}" class="btn btn-xs btn-outline-info mr-1"><i class="fas fa-eye"></i> View</a>
+                                                        @if($a->status === 'approved')
+                                                            <a href="{{ route('admin.staff.create', ['applicant_id' => $a->id]) }}" class="btn btn-xs btn-success mr-1"><i class="fas fa-user-plus"></i> Create Staff</a>
+                                                        @endif
+                                                        <form action="{{ route('admin.recruitment.applicants.decide', $a->id) }}" method="POST" class="d-inline">
+                                                            @csrf
+                                                            <input type="hidden" name="decision" value="approved">
+                                                            <button type="submit" class="btn btn-xs btn-outline-success" title="Approve"><i class="fas fa-check"></i></button>
+                                                        </form>
+                                                        <form action="{{ route('admin.recruitment.applicants.decide', $a->id) }}" method="POST" class="d-inline">
+                                                            @csrf
+                                                            <input type="hidden" name="decision" value="on_hold">
+                                                            <button type="submit" class="btn btn-xs btn-outline-warning" title="Hold"><i class="fas fa-pause"></i></button>
+                                                        </form>
+                                                        <form action="{{ route('admin.recruitment.applicants.decide', $a->id) }}" method="POST" class="d-inline">
+                                                            @csrf
+                                                            <input type="hidden" name="decision" value="not_selected">
+                                                            <button type="submit" class="btn btn-xs btn-outline-danger" title="Reject"><i class="fas fa-times"></i></button>
+                                                        </form>
+                                                    </td>
                                                 </tr>
                                             @empty
                                                 <tr>
-                                                    <td colspan="7" class="text-center text-muted py-4">{{ __('No decisions found.') }}</td>
+                                                    <td colspan="8" class="text-center text-muted py-4">{{ __('No decisions found.') }}</td>
                                                 </tr>
                                             @endforelse
                                         </tbody>

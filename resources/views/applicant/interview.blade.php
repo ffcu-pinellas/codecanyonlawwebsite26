@@ -23,14 +23,14 @@
     .iv-progress-wrap {
         width: 100%;
         height: 6px;
-        background: #e2e8f0;
+        background: #28303f;
         border-radius: 999px;
         overflow: hidden;
         margin: 12px 0 18px;
     }
     .iv-progress-bar {
         height: 100%;
-        background: #4f46e5;
+        background: linear-gradient(90deg, #fecc56, #f0a500);
         width: 0%;
         transition: width 0.25s ease;
     }
@@ -42,15 +42,15 @@
         font-weight: 700;
         text-transform: uppercase;
         letter-spacing: 1px;
-        color: #64748b;
+        color: #94a3b8;
     }
     .iv-timer-card {
         display: flex;
         justify-content: space-between;
         align-items: center;
-        background: #f8fafc;
-        border: 1px solid #e2e8f0;
-        border-radius: 12px;
+        background: #11151e;
+        border: 1px solid #28303f;
+        border-radius: 10px;
         padding: 14px 18px;
         margin-bottom: 22px;
     }
@@ -59,38 +59,39 @@
         font-weight: 700;
         letter-spacing: 1px;
         text-transform: uppercase;
-        color: #64748b;
+        color: #94a3b8;
     }
     .iv-timer-value {
         font-size: 22px;
         font-weight: 800;
         font-variant-numeric: tabular-nums;
-        color: #0f172a;
+        color: #fecc56;
     }
-    .iv-timer-value.is-urgent { color: #dc2626; }
+    .iv-timer-value.is-urgent { color: #ef4444; }
     .iv-question-text {
         font-size: 19px;
         font-weight: 700;
         line-height: 1.4;
-        color: #0f172a;
+        color: #ffffff;
         margin: 0 0 18px;
     }
     .iv-textarea {
         width: 100%;
         min-height: 180px;
-        border: 1px solid #cbd5e1;
+        background: #0b0e14;
+        border: 1px solid #28303f;
         border-radius: 10px;
         padding: 14px;
         font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
         font-size: 14px;
         line-height: 1.55;
-        color: #0f172a;
+        color: #f1f5f9;
         resize: vertical;
     }
     .iv-textarea:focus {
         outline: none;
-        border-color: #4f46e5;
-        box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.14);
+        border-color: #fecc56;
+        box-shadow: 0 0 0 3px rgba(254, 204, 86, 0.16);
     }
     .iv-meta-row {
         display: flex;
@@ -98,13 +99,13 @@
         align-items: center;
         margin: 8px 0 20px;
         font-size: 12px;
-        color: #64748b;
+        color: #94a3b8;
     }
     .iv-tab-warning {
         display: none;
-        background: #fef2f2;
-        border: 1px solid #fecaca;
-        color: #991b1b;
+        background: rgba(239, 68, 68, 0.12);
+        border: 1px solid rgba(239, 68, 68, 0.35);
+        color: #fca5a5;
         font-size: 12.5px;
         padding: 10px 14px;
         border-radius: 10px;
@@ -122,14 +123,14 @@
         <p class="cp-subtitle">{{ __('Welcome,') }} {{ $applicantName }}.</p>
 
         <div class="cp-panel">
-            <h4 style="margin:0 0 8px;font-size:15px;font-weight:700;color:#0f172a;">{{ __('Before you begin') }}</h4>
-            <p style="margin:0 0 12px;font-size:13.5px;font-weight:600;color:#334155;">{{ $interview->title }}</p>
-            <p style="margin:0 0 16px;font-size:14px;color:#475569;white-space:pre-line;">
-                {{ $interview->instructions ?: __('Please read each question carefully and provide a clear, thoughtful response based on your own experience, knowledge, and ideas. Please answer in your own words, use practical examples where possible, and explain your reasoning. Your responses will be reviewed by the recruitment team. Once submitted, you cannot edit your answers.') }}
+            <h4 style="margin:0 0 8px;font-size:15px;font-weight:700;color:#ffffff;">{{ __('Before you begin') }}</h4>
+            <p style="margin:0 0 12px;font-size:13.5px;font-weight:600;color:#fecc56;">{{ $interview->title }}</p>
+            <p style="margin:0 0 16px;font-size:14px;color:#cbd5e1;white-space:pre-line;">
+                {{ $interview->instructions ?: "Please read each question carefully and provide a clear, thoughtful response based on your own experience, knowledge, and ideas. This assessment contains {$totalQuestions} questions. You will have 5 minutes to answer each question ({$totalMinutes} minutes total).\n\nYou may plan your response before submitting each answer, but each question must be completed within its own 5-minute time limit. Please answer in your own words, use practical examples where possible, and explain your reasoning. Your responses will be reviewed by the recruitment team. Once you submit the assessment, you will not be able to edit your answers." }}
             </p>
-            <div style="border-top:1px solid #e2e8f0;padding-top:12px;display:flex;flex-wrap:wrap;gap:14px;font-size:12.5px;color:#64748b;">
+            <div style="border-top:1px solid #28303f;padding-top:12px;display:flex;flex-wrap:wrap;gap:14px;font-size:12.5px;color:#94a3b8;">
                 <span><i class="far fa-clock"></i> {{ __('Individual question time limits apply') }}</span>
-                <span><strong style="color:#334155;">{{ $totalQuestions }} {{ __('questions') }} &middot; {{ $totalMinutes }} {{ __('minutes total') }}</strong></span>
+                <span><strong style="color:#ffffff;">{{ $totalQuestions }} {{ __('questions') }} &middot; {{ $totalMinutes }} {{ __('minutes total') }}</strong></span>
             </div>
         </div>
 

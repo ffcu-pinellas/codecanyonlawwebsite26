@@ -180,6 +180,62 @@
         </div>
     </div>
 
+    <div class="card shadow-sm mb-4">
+        <div class="card-header d-flex justify-content-between align-items-center bg-dark text-white">
+            <span><i class="fas fa-user-check text-warning mr-2"></i>Applicant Submissions to Review</span>
+            <span class="badge badge-warning text-dark badge-pill">{{ isset($submissions) ? $submissions->count() : 0 }}</span>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead>
+                        <tr>
+                            <th>Applicant</th>
+                            <th>Position</th>
+                            <th>Interview</th>
+                            <th>Submitted At</th>
+                            <th>Score</th>
+                            <th>Status</th>
+                            <th class="text-right">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @forelse($submissions ?? collect() as $sub)
+                        <tr>
+                            <td>
+                                <strong>{{ $sub->applicant?->name ?? 'Unknown' }}</strong>
+                                <div class="small text-muted">{{ $sub->applicant?->email }}</div>
+                            </td>
+                            <td>{{ $sub->applicant?->position_applied ?? '—' }}</td>
+                            <td>{{ $sub->interview?->title ?? '—' }}</td>
+                            <td>{{ $sub->submitted_at?->format('M d, Y h:i A') ?? '—' }}</td>
+                            <td>
+                                @if($sub->score !== null)
+                                    <span class="badge badge-info">{{ number_format((float) $sub->score, 0) }}%</span>
+                                @else
+                                    <span class="text-muted small">Pending</span>
+                                @endif
+                            </td>
+                            <td>
+                                <span class="badge badge-{{ $sub->status === 'reviewed' ? 'success' : 'warning' }}">{{ ucfirst($sub->status) }}</span>
+                            </td>
+                            <td class="text-right">
+                                <a href="{{ route('admin.recruitment.interviews.review', $sub->id) }}" class="btn btn-sm btn-primary">
+                                    <i class="fas fa-clipboard-check mr-1"></i>{{ $sub->status === 'reviewed' ? 'View / Edit Review' : 'Review' }}
+                                </a>
+                            </td>
+                        </tr>
+                        @empty
+                        <tr>
+                            <td colspan="7" class="empty-state">No applicant submissions yet.</td>
+                        </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
     <div class="card shadow-sm">
         <div class="card-header d-flex justify-content-between align-items-center">
             <span>Interviews</span>
