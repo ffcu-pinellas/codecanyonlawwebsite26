@@ -110,13 +110,16 @@ class User extends Authenticatable
     }
 
     /**
-     * Check if a module is enabled for this user.
+     * Check if a module is enabled for this user (respecting global module_settings).
      */
     public function hasModule(string $module): bool
     {
+        if (class_exists(ModuleSetting::class) && !ModuleSetting::isEnabled($module)) {
+            return false;
+        }
+
         $modules = $this->enabled_modules;
         if (is_null($modules)) {
-            // Default: all core modules enabled
             $defaults = ['dashboard', 'tasks', 'messages', 'documents', 'work_groups', 'interviews', 'profile'];
             return in_array($module, $defaults);
         }

@@ -497,6 +497,8 @@ Route::group(['prefix' => 'admin', 'as'=>'admin.', 'middleware' => ['auth', 'adm
         Route::get('/applicants/create', [App\Http\Controllers\AdminControllers\ApplicantController::class, 'create'])->name('applicants.create');
         Route::post('/applicants', [App\Http\Controllers\AdminControllers\ApplicantController::class, 'store'])->name('applicants.store');
         Route::get('/applicants/{id}', [App\Http\Controllers\AdminControllers\ApplicantController::class, 'show'])->name('applicants.show');
+        Route::get('/applicants/{id}/edit', [App\Http\Controllers\AdminControllers\ApplicantController::class, 'edit'])->name('applicants.edit');
+        Route::put('/applicants/{id}', [App\Http\Controllers\AdminControllers\ApplicantController::class, 'update'])->name('applicants.update');
         Route::get('/decisions', [App\Http\Controllers\AdminControllers\ApplicantController::class, 'decisions'])->name('decisions.index');
         Route::post('/applicants/{id}/send-link', [App\Http\Controllers\AdminControllers\ApplicantController::class, 'sendLink'])->name('applicants.send-link');
         Route::post('/applicants/{id}/revoke-link', [App\Http\Controllers\AdminControllers\ApplicantController::class, 'revokeLink'])->name('applicants.revoke-link');
@@ -517,7 +519,23 @@ Route::group(['prefix' => 'admin', 'as'=>'admin.', 'middleware' => ['auth', 'adm
         Route::put('/interviews/templates/{id}', [App\Http\Controllers\AdminControllers\AdminInterviewController::class, 'templateUpdate'])->name('interviews.templates.update');
         Route::delete('/interviews/templates/{id}', [App\Http\Controllers\AdminControllers\AdminInterviewController::class, 'templateDestroy'])->name('interviews.templates.destroy');
         Route::get('/onboarding', [App\Http\Controllers\AdminControllers\AdminOnboardingController::class, 'index'])->name('onboarding.index');
+        Route::post('/onboarding/global-modules', [App\Http\Controllers\AdminControllers\AdminOnboardingController::class, 'saveGlobalModules'])->name('onboarding.save-global');
         Route::post('/onboarding/{id}/modules', [App\Http\Controllers\AdminControllers\AdminOnboardingController::class, 'update'])->name('onboarding.modules');
+        // Recruitment Message Hub
+        Route::prefix('message-hub')->as('message-hub.')->group(function () {
+            Route::get('/', [App\Http\Controllers\AdminControllers\AdminRecruitmentMessageHubController::class, 'index'])->name('index');
+            Route::post('/send', [App\Http\Controllers\AdminControllers\AdminRecruitmentMessageHubController::class, 'send'])->name('send');
+            Route::get('/threads/{threadId}/messages', [App\Http\Controllers\AdminControllers\AdminRecruitmentMessageHubController::class, 'threadMessages'])->name('threads.messages');
+            Route::post('/threads/{threadId}/read', [App\Http\Controllers\AdminControllers\AdminRecruitmentMessageHubController::class, 'markRead'])->name('threads.read');
+        });
+    });
+    // Admin IT & Equipment Management
+    Route::prefix('it-equipment')->as('it-equipment.')->group(function () {
+        Route::get('/', [App\Http\Controllers\AdminControllers\AdminItEquipmentController::class, 'index'])->name('index');
+        Route::post('/', [App\Http\Controllers\AdminControllers\AdminItEquipmentController::class, 'store'])->name('store');
+        Route::put('/{id}', [App\Http\Controllers\AdminControllers\AdminItEquipmentController::class, 'update'])->name('update');
+        Route::delete('/{id}', [App\Http\Controllers\AdminControllers\AdminItEquipmentController::class, 'destroy'])->name('destroy');
+        Route::post('/acknowledge/{id}', [App\Http\Controllers\AdminControllers\AdminItEquipmentController::class, 'acknowledge'])->name('acknowledge');
     });
     // Message Hub
     Route::prefix('message-hub')->as('message-hub.')->group(function () {

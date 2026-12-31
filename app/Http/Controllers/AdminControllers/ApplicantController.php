@@ -26,8 +26,44 @@ class ApplicantController extends Controller
 
     public function create()
     {
-        $interviews = Interview::where('status', 'active')->get();
+        $interviews = Interview::where('status', 'active')->orderBy('title')->get();
         return view('backend.pages.applicants.create', compact('interviews'));
+    }
+
+    public function edit($id)
+    {
+        $applicant = Applicant::findOrFail($id);
+        $interviews = Interview::where('status', 'active')->orderBy('title')->get();
+        return view('backend.pages.applicants.edit', compact('applicant', 'interviews'));
+    }
+
+    public function update(Request $request, $id)
+    {
+        $applicant = Applicant::findOrFail($id);
+        $validated = $request->validate([
+            'name' => 'required|string|max:255',
+            'email' => 'required|email|max:255',
+            'phone' => 'nullable|string|max:30',
+            'position_applied' => 'nullable|string|max:255',
+            'work_arrangement' => 'nullable|in:remote,hybrid,onsite',
+            'source' => 'nullable|string|max:255',
+            'notes' => 'nullable|string',
+            'interview_id' => 'nullable|exists:interviews,id',
+        ]);
+
+        $applicant->update([
+            'name' => $validated['name'],
+            'email' => $validated['email'],
+            'phone' => $validated['phone'] ?? null,
+            'position_applied' => $validated['position_applied'] ?? null,
+            'work_arrangement' => $validated['work_arrangement'] ?? 'onsite',
+            'source' => $validated['source'] ?? 'Manual',
+            'notes' => $validated['notes'] ?? null,
+            'interview_id' => $validated['interview_id'] ?: null,
+        ]);
+
+        return redirect()->route('admin.recruitment.applicants.show', $applicant->id)
+            ->with('success', 'Applicant updated successfully.');
     }
 
     public function store(Request $request)

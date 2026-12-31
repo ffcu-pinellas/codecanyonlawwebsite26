@@ -66,10 +66,20 @@ class AdminMessageHubController extends Controller
             ->where('read', false)
             ->update(['read' => true, 'read_at' => now()]);
 
+        $contactSetting = \App\Models\ReadReceiptSetting::where('sender_id', auth()->id())
+            ->where('recipient_id', $msg->staff_user_id)
+            ->first();
+        $myReceiptsEnabled = (bool) (auth()->user()?->read_receipts_enabled ?? true);
+        $receiptsEnabled = $contactSetting ? (bool) $contactSetting->enabled : true;
+
         return response()->json([
             'success' => true,
             'department' => $msg->department,
-            'messages' => $messages->map(function ($m) {
+            'recipient_id' => $msg->staff_user_id,
+            'my_receipts_enabled' => $myReceiptsEnabled,
+            'receipts_enabled' => $receiptsEnabled,
+            'messages' => $messages->map(function ($m) use ($myReceiptsEnabled, $receiptsEnabled) {
+                $showRead = $myReceiptsEnabled && $receiptsEnabled;
                 return [
                     'id' => $m->id,
                     'message' => $m->message,
@@ -77,8 +87,8 @@ class AdminMessageHubController extends Controller
                     'sender_name' => $m->sender?->name ?? 'Unknown',
                     'created_at' => $m->created_at->format('M d, h:i A'),
                     'is_sent' => $m->sender_id === auth()->id(),
-                    'read_at' => $m->read_at?->format('M d, h:i A'),
-                    'file' => $m->file,
+                    'read_at' => $showRead ? $m->read_at?->format('M d, h:i A') : null,
+                    'file' => $m->file ? asset($m->file) : null,
                     'file_name' => $m->file_name,
                 ];
             }),

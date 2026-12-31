@@ -10,7 +10,7 @@ class Interview extends Model
     use HasFactory;
 
     protected $fillable = [
-        'title', 'instructions', 'questions', 'status', 'created_by',
+        'title', 'instructions', 'questions', 'status', 'created_by', 'reviewer_id',
         'template_id', 'stage', 'max_attempts', 'attempts_used', 'resume_token',
     ];
 

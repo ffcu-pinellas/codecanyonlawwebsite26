@@ -21,20 +21,26 @@
 @section('content')
 <div id="wrapper-content">
 <div class="container-fluid">
-    <h4 class="text-white mb-4">Message Hub (HR / IT / Payroll)</h4>
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4">
+        <h4 class="text-white mb-0">Message Hub (HR / IT / Payroll)</h4>
+        <div class="custom-control custom-switch text-white">
+            <input type="checkbox" class="custom-control-input" id="hubMyReceiptsToggle" {{ (auth()->user()?->read_receipts_enabled ?? true) ? 'checked' : '' }}>
+            <label class="custom-control-label small" for="hubMyReceiptsToggle">Show read receipts</label>
+        </div>
+    </div>
     <ul class="nav nav-tabs mb-4" id="messageTabs" role="tablist">
         <li class="nav-item">
-            <a class="nav-link active" id="tab-hr" data-toggle="tab" href="#tab-hr" role="tab" aria-controls="tab-hr" aria-selected="true">
+            <a class="nav-link active" id="tab-link-hr" data-toggle="tab" href="#tab-hr" role="tab" aria-controls="tab-hr" aria-selected="true">
                 <i class="fas fa-user-tie text-warning mr-1"></i> HR
             </a>
         </li>
         <li class="nav-item">
-            <a class="nav-link" id="tab-it" data-toggle="tab" href="#tab-it" role="tab" aria-controls="tab-it" aria-selected="false">
+            <a class="nav-link" id="tab-link-it" data-toggle="tab" href="#tab-it" role="tab" aria-controls="tab-it" aria-selected="false">
                 <i class="fas fa-laptop-code text-warning mr-1"></i> IT
             </a>
         </li>
         <li class="nav-item">
-            <a class="nav-link" id="tab-payroll" data-toggle="tab" href="#tab-payroll" role="tab" aria-controls="tab-payroll" aria-selected="false">
+            <a class="nav-link" id="tab-link-payroll" data-toggle="tab" href="#tab-payroll" role="tab" aria-controls="tab-payroll" aria-selected="false">
                 <i class="fas fa-money-bill-wave text-warning mr-1"></i> Payroll
             </a>
         </li>
@@ -119,6 +125,27 @@
 
 @section('page-script')
 <script>
+    function closeThreadView(dept) {
+        document.getElementById('thread-title-' + dept).innerText = dept.toUpperCase() + ' Thread';
+        document.getElementById('thread-reply-id-' + dept).value = '';
+        document.getElementById('thread-reply-btn-' + dept).disabled = true;
+        document.getElementById('thread-messages-' + dept).innerHTML = '<div class="text-muted text-center py-5">Select a thread to view messages</div>';
+    }
+
+    var hubReceiptToggle = document.getElementById('hubMyReceiptsToggle');
+    if (hubReceiptToggle) {
+        hubReceiptToggle.addEventListener('change', function() {
+            fetch("{{ route('admin.staff.receipts.toggle') }}", {
+                method: 'POST',
+                headers: {
+                    'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'Accept': 'application/json'
+                }
+            }).catch(function() {});
+        });
+    }
+
     document.querySelectorAll('.thread-item').forEach(function (item) {
         item.addEventListener('click', function (e) {
             e.preventDefault();

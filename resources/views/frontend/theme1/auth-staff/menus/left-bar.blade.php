@@ -1,7 +1,7 @@
 @php
     $currentStaff = Auth::user();
     $staffName = $currentStaff->name ?? __('Staff Associate');
-    $staffId = $currentStaff->staffDetail?->staff_id ?: 'STF-' . sprintf('%04d', $currentStaff->id ?? 0);
+    $staffId = $currentStaff?->staffDetail?->staff_id ?: 'STF-' . sprintf('%04d', $currentStaff?->id ?? 0);
     $isClocked = $currentStaff && \App\Models\StaffTimeLog::where('user_id', $currentStaff->id)->whereNull('clocked_out_at')->exists();
     $pendingTasksCount = $currentStaff
         ? \App\Models\StaffTask::where('staff_user_id', $currentStaff->id)->whereIn('status', ['pending', 'in_progress'])->count()
@@ -23,7 +23,7 @@
                 ->count();
         }
     }
-    $position = strtolower($currentStaff->staffDetail?->position ?? '');
+    $position = strtolower($currentStaff?->staffDetail?->position ?? '');
     $isCustRep = str_contains($position, 'customer') || str_contains($position, 'rep') || str_contains($position, 'support') || str_contains($position, 'receptionist');
 @endphp
 
