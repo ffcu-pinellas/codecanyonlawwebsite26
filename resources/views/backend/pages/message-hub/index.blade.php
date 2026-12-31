@@ -3,6 +3,7 @@
 @section('title', 'Message Hub')
 
 @section('content')
+<div id="wrapper-content">
 <div class="container-fluid">
     <h4 class="text-white mb-4">Message Hub (HR / IT / Payroll)</h4>
     <ul class="nav nav-tabs mb-4" id="messageTabs" role="tablist">
@@ -96,6 +97,7 @@
         </div>
         @endforeach
     </div>
+</div>
 </div>
 @endsection
 

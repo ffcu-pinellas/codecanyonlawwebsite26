@@ -42,6 +42,7 @@
 @endsection
 
 @section('content')
+<div id="wrapper-content">
 <div class="container-fluid interview-shell">
     @php
         $answers = $submission->answers ?? [];
@@ -256,5 +257,6 @@
             </div>
         </div>
     </div>
+</div>
 </div>
 @endsection

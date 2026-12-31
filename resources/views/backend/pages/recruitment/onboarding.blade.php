@@ -3,6 +3,7 @@
 @section('title', 'Onboarding')
 
 @section('content')
+<div id="wrapper-content">
 <div class="container-fluid">
     <h4 class="text-white mb-4">Onboarding (Approved Applicants)</h4>
     <div class="card bg-dark border-secondary">
@@ -61,5 +62,6 @@
             </div>
         </div>
     </div>
+</div>
 </div>
 @endsection

@@ -73,6 +73,7 @@
 @endsection
 
 @section('content')
+<div id="wrapper-content">
 <div class="container-fluid interview-shell">
     @php
         $passed = (int) $passed;
@@ -243,6 +244,7 @@
             </div>
         </div>
     </div>
+</div>
 </div>
 @endsection
 

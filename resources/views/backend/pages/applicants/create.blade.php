@@ -3,6 +3,7 @@
 @section('title', 'Add Applicant')
 
 @section('content')
+<div id="wrapper-content">
 <div class="container-fluid">
     <div class="d-flex justify-content-between align-items-center mb-3">
         <h4 class="mb-0">Add Applicant</h4>
@@ -68,5 +69,6 @@
             </form>
         </div>
     </div>
+</div>
 </div>
 @endsection

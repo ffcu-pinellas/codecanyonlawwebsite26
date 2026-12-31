@@ -64,6 +64,7 @@
 @endsection
 
 @section('content')
+<div id="wrapper-content">
 <div class="container-fluid interview-shell">
     <div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
         <div>
@@ -231,5 +232,6 @@
             </div>
         </div>
     </div>
+</div>
 </div>
 @endsection
