@@ -46,14 +46,16 @@
                                 </div>
                             </td>
                             <td>
-                                <div class="d-flex flex-wrap gap-2" style="font-size:12.5px;">
+                                <form action="{{ route('admin.recruitment.onboarding.modules', $a->id) }}" method="POST" class="d-flex flex-wrap gap-2 align-items-center" style="font-size:12.5px;">
+                                    @csrf
                                     @foreach(['HR','IT','Payroll'] as $mod)
                                     <div class="custom-control custom-switch" style="cursor:pointer;width:auto;">
-                                        <input type="checkbox" class="custom-control-input" name="modules[{{ $a->id }}][]" value="{{ $mod }}" {{ in_array($mod, $enabled) ? 'checked' : '' }} id="mod-{{ $a->id }}-{{ strtolower($mod) }}" data-app="{{ $a->id }}" data-mod="{{ $mod }}">
+                                        <input type="checkbox" class="custom-control-input" name="modules[]" value="{{ $mod }}" {{ in_array($mod, $enabled) ? 'checked' : '' }} id="mod-{{ $a->id }}-{{ strtolower($mod) }}">
                                         <label class="custom-control-label" for="mod-{{ $a->id }}-{{ strtolower($mod) }}">{{ $mod }}</label>
                                     </div>
                                     @endforeach
-                                </div>
+                                    <button type="submit" class="btn btn-sm btn-warning ml-2">Save</button>
+                                </form>
                             </td>
                         </tr>
                         @endforeach
