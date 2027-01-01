@@ -227,6 +227,7 @@
                         <li><a href="{{ route('admin.work-groups.index') }}" class="nav-link"><i class="material-icons">chevron_right</i> <span class="link-text">{{ __('Work Groups') }}</span></a></li>
                         <li><a href="{{ route('admin.recruitment.message-hub.index') }}" class="nav-link"><i class="material-icons">chevron_right</i> <span class="link-text">{{ __('Messages (HR / IT / Payroll)') }}</span></a></li>
                         <li><a href="{{ route('admin.it-equipment.index') }}" class="nav-link"><i class="material-icons">chevron_right</i> <span class="link-text">{{ __('IT & Equipment') }}</span></a></li>
+                        <li><a href="{{ route('admin.time-logs.index') }}" class="nav-link"><i class="material-icons">chevron_right</i> <span class="link-text">{{ __('Time Logs') }}</span></a></li>
                         <li><a href="{{ route('admin.recruitment.onboarding.index') }}" class="nav-link"><i class="material-icons">chevron_right</i> <span class="link-text">{{ __('Portal Access & Modules') }}</span></a></li>
                     </ul>
                 </li>

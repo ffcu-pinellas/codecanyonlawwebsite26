@@ -164,6 +164,19 @@ class AdminStaffController extends Controller
             // Assign role
             $user->assignRole('staff');
 
+            // Auto-link to Applicant when created via prefilled form
+            if ($request->filled('applicant_id')) {
+                $applicant = \App\Models\Applicant::find($request->applicant_id);
+                if ($applicant) {
+                    $applicant->converted_user_id = $user->id;
+                    $applicant->save();
+                    // Re-assign any pre-hire IT equipment
+                    \App\Models\ItEquipment::where('applicant_id', $applicant->id)
+                        ->whereNull('assigned_to')
+                        ->update(['assigned_to' => $user->id, 'assigned_at' => now()]);
+                }
+            }
+
             // Generate unique Staff ID
             do {
                 $randomNum = rand(100000, 999999);

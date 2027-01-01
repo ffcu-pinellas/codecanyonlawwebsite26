@@ -101,7 +101,7 @@
                                                             <span class="text-muted small">-</span>
                                                         @endif
                                                     </td>
-                                                    <td class="text-dark small">{{ $a->decision_notes ?: __('-') }}</td>
+                                                    <td class="text-light small">{{ $a->decision_notes ?: __('-') }}</td>
                                                     <td>{{ $a->decided_at ? $a->decided_at->format('M d, Y h:i A') : __('-') }}</td>
                                                     <td>{{ $a->decidedBy ? $a->decidedBy->name : __('-') }}</td>
                                                     <td class="text-right" style="white-space:nowrap;">
@@ -165,7 +165,7 @@
                                                                 <span class="text-muted small">-</span>
                                                             @endif
                                                         </td>
-                                                        <td class="text-dark small">{{ $a->decision_notes ?: __('-') }}</td>
+                                                        <td class="text-light small">{{ $a->decision_notes ?: __('-') }}</td>
                                                         <td>{{ $a->decided_at ? $a->decided_at->format('M d, Y h:i A') : __('-') }}</td>
                                                         <td>{{ $a->decidedBy ? $a->decidedBy->name : __('-') }}</td>
                                                     </tr>

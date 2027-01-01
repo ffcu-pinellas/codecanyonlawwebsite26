@@ -8,7 +8,7 @@
     <div class="d-flex flex-wrap justify-content-between align-items-center mb-4" style="gap:10px;">
         <div>
             <h4 class="text-white mb-0"><i class="fas fa-laptop-code text-warning mr-2"></i>IT &amp; Equipment Management</h4>
-            <small class="text-muted">Assign, track, and audit firm hardware and software assets across staff.</small>
+            <small class="text-muted">Assign, ship, track, and audit firm hardware and software across staff and applicants.</small>
         </div>
         <button type="button" class="btn btn-warning font-weight-bold text-dark" data-toggle="modal" data-target="#addEquipmentModal">
             <i class="fas fa-plus mr-1"></i> Add Equipment
@@ -34,13 +34,13 @@
                     <thead style="background:#1e293b;">
                         <tr>
                             <th>Asset Tag</th>
-                            <th>Name</th>
-                            <th>Category</th>
-                            <th>Serial #</th>
+                            <th>Name &amp; Category</th>
+                            <th>Serial / Tracking</th>
                             <th>Status</th>
                             <th>Assigned To</th>
+                            <th>Expected Delivery</th>
                             <th>Acknowledged</th>
-                            <th style="width:150px;">Actions</th>
+                            <th style="width:130px;">Actions</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -48,8 +48,8 @@
                         @php
                             $badge = match($item->status) {
                                 'available' => 'badge-success',
-                                'assigned', 'in_use' => 'badge-info',
-                                'requested', 'ordered', 'pending_delivery' => 'badge-primary',
+                                'preparing', 'requested', 'ordered', 'pending_delivery' => 'badge-primary',
+                                'shipped', 'assigned', 'in_use' => 'badge-info',
                                 'returned', 'retired', 'decommissioned' => 'badge-secondary',
                                 'maintenance', 'repair' => 'badge-warning text-dark',
                                 'lost' => 'badge-danger',
@@ -59,22 +59,30 @@
                         <tr>
                             <td class="font-weight-bold text-warning">{{ $item->asset_tag ?: '—' }}</td>
                             <td>
-                                {{ $item->name }}
+                                <strong class="text-white">{{ $item->name }}</strong>
+                                <div class="small text-muted text-capitalize">{{ $item->category }}</div>
                                 @if($item->notes)
-                                    <div class="small text-muted text-truncate" style="max-width:220px;" title="{{ $item->notes }}">{{ $item->notes }}</div>
+                                    <div class="small text-muted text-truncate" style="max-width:210px;" title="{{ $item->notes }}">{{ $item->notes }}</div>
                                 @endif
                             </td>
-                            <td class="text-capitalize">{{ $item->category }}</td>
-                            <td><code>{{ $item->serial_number ?: '—' }}</code></td>
+                            <td>
+                                <div><small class="text-muted">SN:</small> <code>{{ $item->serial_number ?: '—' }}</code></div>
+                                @if($item->tracking_number)
+                                    <div class="small text-info">{{ $item->carrier ? $item->carrier . ': ' : '' }}{{ $item->tracking_number }}</div>
+                                @endif
+                            </td>
                             <td><span class="badge {{ $badge }} px-2 py-1 text-uppercase">{{ str_replace('_', ' ', $item->status) }}</span></td>
                             <td>
                                 @if($item->assignee)
-                                    {{ $item->assignee->name }}
+                                    <div>{{ $item->assignee->name }} <span class="badge badge-info">Staff</span></div>
                                     <div class="small text-muted">{{ $item->assigned_at?->format('M d, Y') }}</div>
+                                @elseif($item->applicant)
+                                    <div>{{ $item->applicant->name }} <span class="badge badge-warning text-dark">Applicant</span></div>
                                 @else
                                     <span class="text-muted">Unassigned</span>
                                 @endif
                             </td>
+                            <td>{{ $item->expected_delivery_at?->format('M d, Y') ?? '—' }}</td>
                             <td>
                                 @if($item->acknowledged_at)
                                     <span class="badge badge-success"><i class="fas fa-check mr-1"></i>{{ $item->acknowledged_at->format('M d, Y') }}</span>
@@ -87,15 +95,12 @@
                                     <span class="text-muted">—</span>
                                 @endif
                             </td>
-                            <td>
-                                <button type="button" class="btn btn-sm btn-outline-info mr-1"
-                                        data-toggle="modal" data-target="#editEquipmentModal{{ $item->id }}">
+                            <td style="white-space:nowrap;">
+                                <button type="button" class="btn btn-sm btn-outline-info mr-1" data-toggle="modal" data-target="#editEquipmentModal{{ $item->id }}">
                                     <i class="fas fa-edit"></i>
                                 </button>
-                                <form action="{{ route('admin.it-equipment.destroy', $item->id) }}" method="POST" class="d-inline"
-                                      onsubmit="return confirm('Delete this equipment item?');">
-                                    @csrf
-                                    @method('DELETE')
+                                <form action="{{ route('admin.it-equipment.destroy', $item->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Delete this equipment item?');">
+                                    @csrf @method('DELETE')
                                     <button type="submit" class="btn btn-sm btn-outline-danger"><i class="fas fa-trash"></i></button>
                                 </form>
                             </td>
@@ -103,21 +108,20 @@
 
                         <!-- Edit Modal -->
                         <div class="modal fade" id="editEquipmentModal{{ $item->id }}" tabindex="-1" role="dialog" aria-hidden="true">
-                            <div class="modal-dialog modal-dialog-centered" role="document">
+                            <div class="modal-dialog modal-lg modal-dialog-centered" role="document">
                                 <form method="POST" action="{{ route('admin.it-equipment.update', $item->id) }}" class="modal-content bg-dark text-white border-secondary">
-                                    @csrf
-                                    @method('PUT')
+                                    @csrf @method('PUT')
                                     <div class="modal-header border-secondary">
                                         <h5 class="modal-title">Edit Equipment</h5>
                                         <button type="button" class="close text-white" data-dismiss="modal">&times;</button>
                                     </div>
                                     <div class="modal-body">
-                                        <div class="form-group">
-                                            <label>Name</label>
-                                            <input type="text" name="name" class="form-control bg-dark text-white border-secondary" value="{{ $item->name }}" required>
-                                        </div>
                                         <div class="form-row">
                                             <div class="form-group col-md-6">
+                                                <label>Name</label>
+                                                <input type="text" name="name" class="form-control bg-dark text-white border-secondary" value="{{ $item->name }}" required>
+                                            </div>
+                                            <div class="form-group col-md-3">
                                                 <label>Category</label>
                                                 <select name="category" class="form-control bg-dark text-white border-secondary">
                                                     @foreach($categories as $cat)
@@ -125,7 +129,7 @@
                                                     @endforeach
                                                 </select>
                                             </div>
-                                            <div class="form-group col-md-6">
+                                            <div class="form-group col-md-3">
                                                 <label>Status</label>
                                                 <select name="status" class="form-control bg-dark text-white border-secondary">
                                                     @foreach($statuses as $st)
@@ -135,23 +139,48 @@
                                             </div>
                                         </div>
                                         <div class="form-row">
-                                            <div class="form-group col-md-6">
+                                            <div class="form-group col-md-4">
                                                 <label>Asset Tag</label>
                                                 <input type="text" name="asset_tag" class="form-control bg-dark text-white border-secondary" value="{{ $item->asset_tag }}">
                                             </div>
-                                            <div class="form-group col-md-6">
+                                            <div class="form-group col-md-4">
                                                 <label>Serial Number</label>
                                                 <input type="text" name="serial_number" class="form-control bg-dark text-white border-secondary" value="{{ $item->serial_number }}">
                                             </div>
+                                            <div class="form-group col-md-4">
+                                                <label>Expected Delivery</label>
+                                                <input type="date" name="expected_delivery_at" class="form-control bg-dark text-white border-secondary" value="{{ $item->expected_delivery_at?->format('Y-m-d') }}">
+                                            </div>
                                         </div>
-                                        <div class="form-group">
-                                            <label>Assigned To</label>
-                                            <select name="assigned_to" class="form-control bg-dark text-white border-secondary">
-                                                <option value="">Unassigned</option>
-                                                @foreach($staff as $u)
-                                                    <option value="{{ $u->id }}" {{ $item->assigned_to == $u->id ? 'selected' : '' }}>{{ $u->name }} ({{ $u->email }})</option>
-                                                @endforeach
-                                            </select>
+                                        <div class="form-row">
+                                            <div class="form-group col-md-4">
+                                                <label>Carrier</label>
+                                                <input type="text" name="carrier" class="form-control bg-dark text-white border-secondary" value="{{ $item->carrier }}" placeholder="FedEx, UPS, DHL...">
+                                            </div>
+                                            <div class="form-group col-md-8">
+                                                <label>Tracking Reference</label>
+                                                <input type="text" name="tracking_number" class="form-control bg-dark text-white border-secondary" value="{{ $item->tracking_number }}">
+                                            </div>
+                                        </div>
+                                        <div class="form-row">
+                                            <div class="form-group col-md-6">
+                                                <label>Assign to Staff</label>
+                                                <select name="assigned_to" class="form-control bg-dark text-white border-secondary">
+                                                    <option value="">Unassigned</option>
+                                                    @foreach($staff as $u)
+                                                        <option value="{{ $u->id }}" {{ $item->assigned_to == $u->id ? 'selected' : '' }}>{{ $u->name }} ({{ $u->email }})</option>
+                                                    @endforeach
+                                                </select>
+                                            </div>
+                                            <div class="form-group col-md-6">
+                                                <label>Or Assign to Pre-Hire Applicant</label>
+                                                <select name="applicant_id" class="form-control bg-dark text-white border-secondary">
+                                                    <option value="">None</option>
+                                                    @foreach($applicants ?? [] as $a)
+                                                        <option value="{{ $a->id }}" {{ $item->applicant_id == $a->id ? 'selected' : '' }}>{{ $a->name }} ({{ $a->email }})</option>
+                                                    @endforeach
+                                                </select>
+                                            </div>
                                         </div>
                                         <div class="form-group mb-0">
                                             <label>Notes</label>
@@ -180,7 +209,7 @@
 
 <!-- Add Equipment Modal -->
 <div class="modal fade" id="addEquipmentModal" tabindex="-1" role="dialog" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered" role="document">
+    <div class="modal-dialog modal-lg modal-dialog-centered" role="document">
         <form method="POST" action="{{ route('admin.it-equipment.store') }}" class="modal-content bg-dark text-white border-secondary">
             @csrf
             <div class="modal-header border-secondary">
@@ -188,12 +217,12 @@
                 <button type="button" class="close text-white" data-dismiss="modal">&times;</button>
             </div>
             <div class="modal-body">
-                <div class="form-group">
-                    <label>Equipment Name</label>
-                    <input type="text" name="name" class="form-control bg-dark text-white border-secondary" placeholder="e.g. MacBook Pro 14&quot;" required>
-                </div>
                 <div class="form-row">
                     <div class="form-group col-md-6">
+                        <label>Equipment Name</label>
+                        <input type="text" name="name" class="form-control bg-dark text-white border-secondary" placeholder="e.g. MacBook Pro 14&quot;" required>
+                    </div>
+                    <div class="form-group col-md-3">
                         <label>Category</label>
                         <select name="category" class="form-control bg-dark text-white border-secondary">
                             @foreach($categories as $cat)
@@ -201,7 +230,7 @@
                             @endforeach
                         </select>
                     </div>
-                    <div class="form-group col-md-6">
+                    <div class="form-group col-md-3">
                         <label>Status</label>
                         <select name="status" class="form-control bg-dark text-white border-secondary">
                             @foreach($statuses as $st)
@@ -211,23 +240,48 @@
                     </div>
                 </div>
                 <div class="form-row">
-                    <div class="form-group col-md-6">
+                    <div class="form-group col-md-4">
                         <label>Asset Tag</label>
                         <input type="text" name="asset_tag" class="form-control bg-dark text-white border-secondary" placeholder="e.g. CPA-LT-001">
                     </div>
-                    <div class="form-group col-md-6">
+                    <div class="form-group col-md-4">
                         <label>Serial Number</label>
                         <input type="text" name="serial_number" class="form-control bg-dark text-white border-secondary">
                     </div>
+                    <div class="form-group col-md-4">
+                        <label>Expected Delivery</label>
+                        <input type="date" name="expected_delivery_at" class="form-control bg-dark text-white border-secondary">
+                    </div>
                 </div>
-                <div class="form-group">
-                    <label>Assign To (optional)</label>
-                    <select name="assigned_to" class="form-control bg-dark text-white border-secondary">
-                        <option value="">Unassigned</option>
-                        @foreach($staff as $u)
-                            <option value="{{ $u->id }}">{{ $u->name }} ({{ $u->email }})</option>
-                        @endforeach
-                    </select>
+                <div class="form-row">
+                    <div class="form-group col-md-4">
+                        <label>Carrier</label>
+                        <input type="text" name="carrier" class="form-control bg-dark text-white border-secondary" placeholder="FedEx, UPS, DHL...">
+                    </div>
+                    <div class="form-group col-md-8">
+                        <label>Tracking Reference</label>
+                        <input type="text" name="tracking_number" class="form-control bg-dark text-white border-secondary">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group col-md-6">
+                        <label>Assign to Staff (optional)</label>
+                        <select name="assigned_to" class="form-control bg-dark text-white border-secondary">
+                            <option value="">Unassigned</option>
+                            @foreach($staff as $u)
+                                <option value="{{ $u->id }}">{{ $u->name }} ({{ $u->email }})</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="form-group col-md-6">
+                        <label>Or Pre-Hire Applicant (optional)</label>
+                        <select name="applicant_id" class="form-control bg-dark text-white border-secondary">
+                            <option value="">None</option>
+                            @foreach($applicants ?? [] as $a)
+                                <option value="{{ $a->id }}">{{ $a->name }} ({{ $a->email }})</option>
+                            @endforeach
+                        </select>
+                    </div>
                 </div>
                 <div class="form-group mb-0">
                     <label>Notes</label>

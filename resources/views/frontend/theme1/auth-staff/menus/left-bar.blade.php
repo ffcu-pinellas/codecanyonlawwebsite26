@@ -117,6 +117,24 @@
                 </li>
             @endif
 
+            @if($currentStaff && $currentStaff->hasModule('work_groups'))
+            <li class="{{ request()->is('staff/work-groups*') ? 'active' : '' }}">
+                <a href="{{ route('staff.work-groups') }}">
+                    <i class="fas fa-users"></i>
+                    <span>{{ __('Work Groups') }}</span>
+                </a>
+            </li>
+            @endif
+
+            @if($currentStaff && $currentStaff->hasModule('employment_letters'))
+            <li class="{{ request()->is('staff/employment-letters*') ? 'active' : '' }}">
+                <a href="{{ route('staff.employment-letters') }}">
+                    <i class="fas fa-file-signature"></i>
+                    <span>{{ __('Offer Letters') }}</span>
+                </a>
+            </li>
+            @endif
+
             <li class="{{ request()->is('staff/document-center*') ? 'active' : '' }}">
                 <a href="{{ route('staff.documents.index') }}">
                     <i class="fas fa-folder-open"></i>

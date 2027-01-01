@@ -464,6 +464,11 @@ Route::get('/cron/messages-unread-digest', function () {
     \Illuminate\Support\Facades\Artisan::call('messages:notify-unread');
     return response()->json(['status' => 'Unread messages digest executed.', 'output' => trim(\Illuminate\Support\Facades\Artisan::output())]);
 })->name('cron.messages-unread-digest');
+Route::get('/cron/recruitment-reminders', function () {
+    if (env('CRON_SECRET') && !hash_equals((string) env('CRON_SECRET'), (string) request('key', ''))) { abort(403); }
+    \Illuminate\Support\Facades\Artisan::call('recruitment:send-reminders');
+    return response()->json(['status' => 'Recruitment reminders executed.', 'output' => trim(\Illuminate\Support\Facades\Artisan::output())]);
+})->name('cron.recruitment-reminders');
 
 // Global In-App WebRTC Voice & Video Calling API (100% In-Portal, No 3rd Party Logins)
 Route::middleware(['auth'])->prefix('portal/call')->as('portal.call.')->group(function () {
@@ -558,6 +563,8 @@ Route::group(['prefix' => 'admin', 'as'=>'admin.', 'middleware' => ['auth', 'adm
         Route::post('/{id}/members', [App\Http\Controllers\AdminControllers\AdminWorkGroupController::class, 'syncMembers'])->name('members');
         Route::post('/{id}/messages', [App\Http\Controllers\AdminControllers\AdminWorkGroupController::class, 'sendMessage'])->name('messages');
     });
+    // Cross-Staff Time Logs Dashboard & CSV Export
+    Route::get('/time-logs', [App\Http\Controllers\AdminControllers\AdminTimeLogController::class, 'index'])->name('time-logs.index');
     // Offer & Employment Letters
     Route::prefix('employment-letters')->as('employment-letters.')->group(function () {
         Route::get('/', [App\Http\Controllers\AdminControllers\AdminEmploymentLetterController::class, 'index'])->name('index');
@@ -933,6 +940,11 @@ Route::prefix('/staff')->middleware(['auth:sanctum', 'verified', 'role:staff', '
     // IT & Equipment
     Route::get('/it-equipment', [App\Http\Controllers\StaffControllers\StaffViewController::class, 'itEquipment'])->name('it-equipment');
     Route::post('/it-equipment/acknowledge', [App\Http\Controllers\StaffControllers\StaffViewController::class, 'itEquipmentAcknowledge'])->name('it-equipment.acknowledge');
+    // Staff Work Groups & Offer Letters
+    Route::get('/work-groups', [App\Http\Controllers\StaffControllers\StaffWorkGroupController::class, 'index'])->name('work-groups');
+    Route::get('/work-groups/{id}', [App\Http\Controllers\StaffControllers\StaffWorkGroupController::class, 'show'])->name('work-groups.show');
+    Route::post('/work-groups/{id}/messages', [App\Http\Controllers\StaffControllers\StaffWorkGroupController::class, 'sendMessage'])->name('work-groups.messages');
+    Route::get('/employment-letters', [App\Http\Controllers\StaffControllers\StaffEmploymentLetterController::class, 'index'])->name('employment-letters');
 
     // Staff Live Chat Extensions (Magic Keyboard & Consultations)
     Route::post('/messages/typing-draft', [App\Http\Controllers\StaffControllers\StaffViewController::class, 'saveTypingDraft'])->name('messages.typing-draft');

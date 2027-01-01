@@ -16,6 +16,7 @@ class Kernel extends ConsoleKernel
         \App\Console\Commands\SendWeeklyDatabaseBackup::class,
         \App\Console\Commands\SendDailyPracticeDigest::class,
         \App\Console\Commands\SendUnreadMessagesDigest::class,
+        \App\Console\Commands\SendRecruitmentReminders::class,
     ];
 
     /**
@@ -34,6 +35,9 @@ class Kernel extends ConsoleKernel
 
         // 3. Unread Messages Digest every 15 minutes (only for messages unread for 15+ minutes)
         $schedule->command('messages:notify-unread')->everyFifteenMinutes();
+
+        // 4. Daily Recruitment Reminders (24h closing assessments & >48h unreviewed submissions)
+        $schedule->command('recruitment:send-reminders')->dailyAt('09:00');
     }
 
     /**

@@ -28,7 +28,7 @@
                 <div class="card card-dark bg-dark">
                     <div class="card-header d-flex justify-content-between align-items-center">
                         <h6 class="card-title mb-0">{{ __($title) }}</h6>
-                        @if($staff)
+                        @if($staff && $staff->exists)
                             <button type="button" class="btn btn-warning btn-sm font-weight-bold text-dark" data-toggle="modal" data-target="#uploadStaffDocModal">
                                 <i class="fas fa-file-upload mr-1"></i> {{ __('Upload Document to Staff Vault') }}
                             </button>
@@ -36,8 +36,11 @@
                     </div>
 
                     <div class="card-body">
-                        <form action="{{ $staff ? route('admin.staff.update', $staff->id) : route('admin.staff.store') }}" method="POST">
+                        <form action="{{ ($staff && $staff->exists) ? route('admin.staff.update', $staff->id) : route('admin.staff.store') }}" method="POST">
                             @csrf
+                            @if(request('applicant_id'))
+                                <input type="hidden" name="applicant_id" value="{{ request('applicant_id') }}">
+                            @endif
                             
                             <h5 class="text-info mb-3 pb-2 border-bottom border-secondary">{{ __('Account & Authentication') }}</h5>
                             <div class="row">

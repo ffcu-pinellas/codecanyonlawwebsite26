@@ -28,6 +28,38 @@
             </div>
         @endif
 
+        @php
+            $__hasSub = $applicant->submissions && $applicant->submissions->count() > 0;
+            $__letters = \App\Models\EmploymentLetter::where('applicant_id', $applicant->id)->latest()->get();
+            $__hasSignedOffer = $__letters->where('status', 'signed')->isNotEmpty();
+            $__equipment = \App\Models\ItEquipment::where('applicant_id', $applicant->id)->orWhere('assigned_to', $applicant->converted_user_id ?: -1)->get();
+            $__steps = [
+                ['label' => 'Invited', 'done' => !empty($applicant->token)],
+                ['label' => 'Assessment Done', 'done' => $__hasSub || in_array($applicant->status, ['interview_submitted','approved','on_hold'])],
+                ['label' => 'Reviewed', 'done' => $applicant->score !== null],
+                ['label' => 'Approved', 'done' => $applicant->status === 'approved'],
+                ['label' => 'Offer Signed', 'done' => $__hasSignedOffer],
+                ['label' => 'Staff Active', 'done' => !empty($applicant->converted_user_id)],
+            ];
+        @endphp
+        <!-- Visual Pipeline Stepper -->
+        <div class="row mb-3">
+            <div class="col-12">
+                <div class="card card-dark bg-dark p-3">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center" style="gap:8px;">
+                        @foreach($__steps as $idx => $st)
+                            <div class="d-flex align-items-center" style="gap:6px;font-size:12.5px;">
+                                <span class="badge badge-pill {{ $st['done'] ? 'badge-success' : 'badge-secondary' }}" style="width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center;">
+                                    @if($st['done'])<i class="fas fa-check" style="font-size:10px;"></i>@else{{ $idx + 1 }}@endif
+                                </span>
+                                <span class="{{ $st['done'] ? 'text-white font-weight-bold' : 'text-muted' }}">{{ $st['label'] }}</span>
+                            </div>
+                        @endforeach
+                    </div>
+                </div>
+            </div>
+        </div>
+
         <!-- Profile Card -->
         <div class="row mb-3">
             <div class="col-12">
@@ -283,6 +315,49 @@
                             </form>
                             <span class="text-muted small">{{ $applicant->status !== 'approved' ? __('(Quick auto-convert requires Approved status; prefilled form works anytime.)') : '' }}</span>
                         </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Offer Letters & IT Equipment Summary -->
+        <div class="row mb-3">
+            <div class="col-md-6 mb-3 mb-md-0">
+                <div class="card card-dark bg-dark h-100">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h6 class="card-title mb-0"><i class="fas fa-file-signature mr-2 text-warning"></i>{{ __('Offer Letters') }}</h6>
+                        <a href="{{ route('admin.employment-letters.index') }}" class="btn btn-xs btn-outline-warning">{{ __('Manage') }}</a>
+                    </div>
+                    <div class="card-body">
+                        @forelse($__letters as $lt)
+                            <div class="d-flex justify-content-between align-items-center border-bottom border-secondary py-2">
+                                <span class="text-white small">{{ $lt->title }}</span>
+                                <span class="badge {{ $lt->status === 'signed' ? 'badge-success' : 'badge-info' }} text-uppercase">{{ $lt->status }}</span>
+                            </div>
+                        @empty
+                            <div class="text-muted small">{{ __('No offer letters sent yet.') }}</div>
+                        @endforelse
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="card card-dark bg-dark h-100">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h6 class="card-title mb-0"><i class="fas fa-laptop-code mr-2 text-warning"></i>{{ __('IT & Equipment') }}</h6>
+                        <a href="{{ route('admin.it-equipment.index') }}" class="btn btn-xs btn-outline-warning">{{ __('Assign') }}</a>
+                    </div>
+                    <div class="card-body">
+                        @forelse($__equipment as $eq)
+                            <div class="d-flex justify-content-between align-items-center border-bottom border-secondary py-2">
+                                <div>
+                                    <span class="text-white small font-weight-bold">{{ $eq->name }}</span>
+                                    @if($eq->tracking_number)<div class="small text-info">{{ $eq->carrier }} {{ $eq->tracking_number }}</div>@endif
+                                </div>
+                                <span class="badge badge-info text-uppercase">{{ str_replace('_', ' ', $eq->status) }}</span>
+                            </div>
+                        @empty
+                            <div class="text-muted small">{{ __('No equipment assigned yet.') }}</div>
+                        @endforelse
                     </div>
                 </div>
             </div>

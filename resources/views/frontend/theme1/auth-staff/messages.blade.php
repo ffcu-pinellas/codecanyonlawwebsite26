@@ -103,6 +103,14 @@
 
             <form action="{{ route('staff.messages') }}" method="POST" id="chat-form" enctype="multipart/form-data">
                 @csrf
+                <div class="mb-2 d-flex align-items-center" style="gap:8px;">
+                    <small class="text-muted">{{ __('Department:') }}</small>
+                    <select name="department" class="form-control form-control-sm" style="max-width:170px;">
+                        <option value="hr">HR / Team Chat</option>
+                        <option value="it">IT Support</option>
+                        <option value="payroll">Payroll</option>
+                    </select>
+                </div>
                 <div class="input-group">
                     <textarea class="form-control" name="message" id="staffChatMessageInput" rows="2" placeholder="{{ __('Type your message here and press Enter to send...') }}" style="resize: none; border-radius: 0;"></textarea>
                     <label for="staffFileInput" class="btn btn-outline-secondary mb-0 d-flex align-items-center justify-content-center text-light px-3" style="cursor: pointer;" title="Attach File">

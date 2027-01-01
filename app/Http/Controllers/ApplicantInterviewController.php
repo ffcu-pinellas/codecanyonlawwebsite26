@@ -34,8 +34,25 @@ class ApplicantInterviewController extends Controller
             return redirect()->route('applicant.status', $token);
         }
 
+        $serverDraft = null;
+        try {
+            if (\Illuminate\Support\Facades\Schema::hasTable('interview_drafts')) {
+                $row = \Illuminate\Support\Facades\DB::table('interview_drafts')
+                    ->where('applicant_id', $applicant->id)
+                    ->where('interview_id', $interview->id)
+                    ->first();
+                if ($row) {
+                    $serverDraft = [
+                        'answers' => json_decode($row->answers ?? '{}', true) ?: [],
+                        'current_index' => (int) ($row->current_index ?? 0),
+                        'tab_switches' => (int) ($row->tab_switches ?? 0),
+                    ];
+                }
+            }
+        } catch (\Throwable $e) {}
+
         $template = $interview->template;
-        return view('applicant.interview', compact('applicant', 'interview', 'template', 'token'));
+        return view('applicant.interview', compact('applicant', 'interview', 'template', 'token', 'serverDraft'));
     }
 
     public function submit(Request $request, $token)

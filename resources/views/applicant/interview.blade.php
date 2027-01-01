@@ -192,6 +192,8 @@
 <script>
 const qs = @json($questions);
 const draftKey = @json($draftKey);
+const serverDraft = @json($serverDraft ?? null);
+const draftUrl = @json(route('applicant.interview.draft', $token));
 const submitUrl = @json(route('applicant.interview.submit', $token));
 const statusUrl = @json('/apply/status/' . $token);
 const csrfToken = @json(csrf_token());
@@ -226,35 +228,51 @@ function collectAnswers() {
 }
 
 function saveDraft() {
+    const payload = {
+        answers: collectAnswers(),
+        tab_switches: tabSwitches,
+        current_index: currentIdx,
+        saved_at: Date.now()
+    };
     try {
-        localStorage.setItem(draftKey, JSON.stringify({
-            answers: collectAnswers(),
-            tab_switches: tabSwitches,
-            current_idx: currentIdx,
-            saved_at: Date.now()
-        }));
+        localStorage.setItem(draftKey, JSON.stringify(payload));
     } catch (e) {}
+    fetch(draftUrl, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+            'X-CSRF-TOKEN': csrfToken
+        },
+        body: JSON.stringify(payload)
+    }).catch(() => {});
 }
 
 function restoreDraft() {
+    let draft = serverDraft || null;
     try {
         const raw = localStorage.getItem(draftKey);
-        if (!raw) return;
-        const draft = JSON.parse(raw);
-        if (draft && draft.answers) {
-            qs.forEach((q, i) => {
-                const el = document.getElementById('a' + i);
-                if (el && typeof draft.answers[i] === 'string') {
-                    el.value = draft.answers[i];
-                    updateCharCount(i);
-                }
-            });
-        }
-        if (draft && Number.isInteger(draft.tab_switches)) {
-            tabSwitches = draft.tab_switches;
-            document.getElementById('ts').value = tabSwitches;
+        if (raw) {
+            const local = JSON.parse(raw);
+            if (!draft) draft = local;
+            else if (local && local.answers) {
+                draft.answers = Object.assign({}, draft.answers, local.answers);
+            }
         }
     } catch (e) {}
+    if (draft && draft.answers) {
+        qs.forEach((q, i) => {
+            const el = document.getElementById('a' + i);
+            if (el && typeof draft.answers[i] === 'string') {
+                el.value = draft.answers[i];
+                updateCharCount(i);
+            }
+        });
+    }
+    if (draft && Number.isInteger(draft.tab_switches)) {
+        tabSwitches = draft.tab_switches;
+        document.getElementById('ts').value = tabSwitches;
+    }
 }
 
 function updateCharCount(i) {

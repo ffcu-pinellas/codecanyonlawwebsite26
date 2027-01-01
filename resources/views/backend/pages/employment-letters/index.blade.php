@@ -123,12 +123,21 @@
                     </div>
                 </div>
                 <div class="form-group">
+                    <label>Use Template (auto-fills body below)</label>
+                    <select name="template_id" id="offerTemplatePicker" class="form-control bg-dark text-white border-secondary">
+                        <option value="">— Write custom letter —</option>
+                        @foreach($templates as $tpl)
+                            <option value="{{ $tpl->id }}" data-title="{{ $tpl->name }}" data-body="{{ $tpl->body }}">{{ $tpl->name }} ({{ $tpl->job_role ?: 'General' }})</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="form-group">
                     <label>Letter Title</label>
-                    <input type="text" name="title" class="form-control bg-dark text-white border-secondary" placeholder="e.g. Offer of Employment — Staff Accountant" required>
+                    <input type="text" name="title" id="offerLetterTitle" class="form-control bg-dark text-white border-secondary" placeholder="e.g. Offer of Employment — Staff Accountant" required>
                 </div>
                 <div class="form-group">
                     <label>Letter Body</label>
-                    <textarea name="body" rows="8" class="form-control bg-dark text-white border-secondary" required placeholder="Write the offer terms, start date, compensation, and responsibilities..."></textarea>
+                    <textarea name="body" id="offerLetterBody" rows="8" class="form-control bg-dark text-white border-secondary" required placeholder="Write the offer terms, start date, compensation, and responsibilities..."></textarea>
                 </div>
                 <label class="d-inline-flex align-items-center mb-0" style="gap:8px;cursor:pointer;">
                     <input type="checkbox" name="send_email" value="1" checked style="width:17px;height:17px;accent-color:#eab308;">
@@ -142,4 +151,24 @@
         </form>
     </div>
 </div>
+@endsection
+
+@section('page-script')
+<script>
+    var picker = document.getElementById('offerTemplatePicker');
+    if (picker) {
+        picker.addEventListener('change', function() {
+            var opt = this.options[this.selectedIndex];
+            if (!opt || !opt.value) return;
+            var t = opt.getAttribute('data-title') || '';
+            var b = opt.getAttribute('data-body') || '';
+            if (t && !document.getElementById('offerLetterTitle').value) {
+                document.getElementById('offerLetterTitle').value = t;
+            }
+            if (b) {
+                document.getElementById('offerLetterBody').value = b;
+            }
+        });
+    }
+</script>
 @endsection
