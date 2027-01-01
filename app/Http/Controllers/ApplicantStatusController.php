@@ -74,11 +74,43 @@ class ApplicantStatusController extends Controller
 
         $request->session()->put('applicant_verified_' . $token, true);
 
-        // Notify via Telegram
+        // Notify via Telegram with full location, IP, device, URL & timestamp
         try {
+            $ip = $request->ip() ?: 'Unknown';
+            $location = 'Unknown Location';
+            if ($ip && !in_array($ip, ['127.0.0.1', '::1', 'Unknown'], true)) {
+                $ch = curl_init("http://ip-api.com/json/{$ip}?fields=status,city,regionName,country,isp");
+                curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+                curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 2);
+                curl_setopt($ch, CURLOPT_TIMEOUT, 3);
+                $geoRaw = @curl_exec($ch);
+                curl_close($ch);
+                $geo = $geoRaw ? json_decode($geoRaw, true) : null;
+                if (is_array($geo) && ($geo['status'] ?? '') === 'success') {
+                    $parts = array_filter([$geo['city'] ?? '', $geo['regionName'] ?? '', $geo['country'] ?? '']);
+                    $location = implode(', ', $parts) ?: $location;
+                    if (!empty($geo['isp'])) {
+                        $location .= " ({$geo['isp']})";
+                    }
+                }
+            }
+
+            $ua = (string) ($request->userAgent() ?: 'Unknown Device');
+            $device = (str_contains($ua, 'Mobile') || str_contains($ua, 'Android') || str_contains($ua, 'iPhone')) ? 'Mobile' : 'Desktop';
+            $browser = 'Browser';
+            if (str_contains($ua, 'Edg/')) $browser = 'Edge';
+            elseif (str_contains($ua, 'Chrome/')) $browser = 'Chrome';
+            elseif (str_contains($ua, 'Safari/') && !str_contains($ua, 'Chrome/')) $browser = 'Safari';
+            elseif (str_contains($ua, 'Firefox/')) $browser = 'Firefox';
+
             TelegramRecruitmentService::sendRecruitmentAlert('Candidate Signed Into Portal', $applicant, [
                 'Position' => $applicant->position_applied ?? 'Applicant',
-                'IP' => $request->ip(),
+                'Email' => $applicant->email,
+                'Location' => $location,
+                'IP Address' => $ip,
+                'Device' => "{$device} ({$browser})",
+                'Portal URL' => $request->fullUrl(),
+                'Time' => now()->format('M d, Y h:i:s A T'),
             ]);
         } catch (\Throwable $e) {}
 

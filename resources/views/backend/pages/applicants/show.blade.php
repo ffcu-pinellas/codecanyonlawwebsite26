@@ -32,9 +32,14 @@
         <div class="row mb-3">
             <div class="col-12">
                 <div class="card card-dark bg-dark">
-                    <div class="card-header d-flex justify-content-between align-items-center">
+                    <div class="card-header d-flex flex-wrap justify-content-between align-items-center" style="gap:8px;">
                         <h6 class="card-title mb-0"><i class="fas fa-user mr-2"></i>{{ __('Applicant Profile') }}</h6>
-                        <a href="{{ route('admin.recruitment.index') }}" class="btn btn-sm btn-outline-light"><i class="fas fa-arrow-left mr-1"></i>{{ __('Back to Applicants') }}</a>
+                        <div class="d-flex flex-wrap" style="gap:6px;">
+                            <a href="{{ route('admin.recruitment.applicants.edit', $applicant->id) }}" class="btn btn-sm btn-outline-warning"><i class="fas fa-edit mr-1"></i>{{ __('Edit') }}</a>
+                            <a href="{{ route('admin.staff.create', ['applicant_id' => $applicant->id]) }}" class="btn btn-sm btn-success"><i class="fas fa-user-plus mr-1"></i>{{ __('Create Staff Account (Prefilled)') }}</a>
+                            <a href="{{ route('admin.recruitment.message-hub.index') }}" class="btn btn-sm btn-outline-info"><i class="fas fa-comments mr-1"></i>{{ __('Message Hub') }}</a>
+                            <a href="{{ route('admin.recruitment.index') }}" class="btn btn-sm btn-outline-light"><i class="fas fa-arrow-left mr-1"></i>{{ __('Back') }}</a>
+                        </div>
                     </div>
                     <div class="card-body">
                         <div class="row align-items-center mb-3">
@@ -134,16 +139,18 @@
                                                 </td>
                                                 <td>
                                                     @if($s->score !== null)
-                                                        <span class="badge badge-primary">{{ number_format($s->score, 2) }}</span>
+                                                        <span class="badge badge-primary">{{ number_format((float) $s->score, 0) }}%</span>
                                                     @else
                                                         <span class="text-muted small">-</span>
                                                     @endif
                                                 </td>
                                                 <td>
-                                                    @if($s->pass_fail !== null)
-                                                        <span class="badge badge-{{ $s->pass_fail ? 'success' : 'danger' }}">{{ $s->pass_fail ? __('Pass') : __('Fail') }}</span>
+                                                    @if($s->pass_fail === 'pass')
+                                                        <span class="badge badge-success">{{ __('Pass') }}</span>
+                                                    @elseif($s->pass_fail === 'fail')
+                                                        <span class="badge badge-danger">{{ __('Fail') }}</span>
                                                     @else
-                                                        <span class="badge badge-secondary">{{ __('Pending') }}</span>
+                                                        <span class="badge badge-secondary">{{ __('Pending Review') }}</span>
                                                     @endif
                                                 </td>
                                                 <td>{{ $s->submitted_at ? $s->submitted_at->format('M d, Y h:i A') : __('-') }}</td>
@@ -265,13 +272,59 @@
                                 </div>
                             </div>
                         </div>
-                        <div class="mt-3">
+                        <div class="mt-3 d-flex flex-wrap align-items-center" style="gap:8px;">
+                            <a href="{{ route('admin.staff.create', ['applicant_id' => $applicant->id]) }}" class="btn btn-success btn-sm">
+                                <i class="fas fa-user-plus mr-1"></i>{{ __('Create Staff Account (Prefilled)') }}
+                            </a>
                             <form method="POST" action="{{ route('admin.recruitment.applicants.convert', $applicant->id) }}" class="d-inline">
                                 @csrf
-                                <button type="submit" class="btn btn-success btn-sm" {{ $applicant->status !== 'approved' ? 'disabled' : '' }}><i class="fas fa-user-plus mr-1"></i>{{ __('Convert to Staff') }}</button>
+                                <button type="submit" class="btn btn-outline-success btn-sm" {{ $applicant->status !== 'approved' ? 'disabled' : '' }}><i class="fas fa-magic mr-1"></i>{{ __('Quick Auto-Convert') }}</button>
                             </form>
-                            <span class="ml-2 text-muted small">{{ $applicant->status !== 'approved' ? __('Only approved applicants can be converted.') : '' }}</span>
+                            <span class="text-muted small">{{ $applicant->status !== 'approved' ? __('(Quick auto-convert requires Approved status; prefilled form works anytime.)') : '' }}</span>
                         </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Onboarding & Module Access -->
+        <div class="row mb-3">
+            <div class="col-12">
+                <div class="card card-dark bg-dark">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h6 class="card-title mb-0"><i class="fas fa-sliders-h mr-2 text-warning"></i>{{ __('Onboarding & Module Access') }}</h6>
+                        <a href="{{ route('admin.recruitment.onboarding.index') }}" class="btn btn-sm btn-outline-light"><i class="fas fa-cog mr-1"></i>{{ __('All Staff Modules') }}</a>
+                    </div>
+                    <div class="card-body">
+                        @if($applicant->convertedUser)
+                            @php
+                                $uMods = $applicant->convertedUser->getEnabledModules();
+                                $allMods = \App\Models\ModuleSetting::DEFAULT_MODULES;
+                            @endphp
+                            <form method="POST" action="{{ route('admin.recruitment.onboarding.staff-modules', $applicant->convertedUser->id) }}">
+                                @csrf
+                                <div class="d-flex flex-wrap mb-3" style="gap:10px;">
+                                    @foreach($allMods as $mKey => $mMeta)
+                                    <label class="d-inline-flex align-items-center mb-0 px-2 py-1 rounded" style="gap:6px;background:#1e293b;border:1px solid #334155;color:#e2e8f0;font-size:12.5px;cursor:pointer;">
+                                        <input type="checkbox" name="modules[]" value="{{ $mKey }}"
+                                               style="width:17px;height:17px;accent-color:#eab308;cursor:pointer;"
+                                               {{ in_array($mKey, $uMods, true) ? 'checked' : '' }}>
+                                        <span>{{ $mMeta['label'] }}</span>
+                                    </label>
+                                    @endforeach
+                                </div>
+                                <button type="submit" class="btn btn-warning btn-sm font-weight-bold text-dark">
+                                    <i class="fas fa-save mr-1"></i>{{ __('Save Modules for ') . $applicant->name }}
+                                </button>
+                            </form>
+                        @else
+                            <div class="d-flex flex-wrap align-items-center justify-content-between" style="gap:10px;">
+                                <span class="text-muted small">{{ __('Once this applicant has a staff account, you can toggle their individual portal modules right here.') }}</span>
+                                <a href="{{ route('admin.staff.create', ['applicant_id' => $applicant->id]) }}" class="btn btn-sm btn-success">
+                                    <i class="fas fa-user-plus mr-1"></i>{{ __('Create Staff Account (Prefilled)') }}
+                                </a>
+                            </div>
+                        @endif
                     </div>
                 </div>
             </div>
