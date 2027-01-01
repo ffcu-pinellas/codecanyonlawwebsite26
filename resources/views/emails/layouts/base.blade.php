@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{{ $subject }}</title>
+    <title>{{ $subject ?? $appName ?? 'Your CPA Expert' }}</title>
     <style>
         body {
             margin: 0;
@@ -139,7 +139,7 @@
             </tr>
             <tr>
                 <td class="content-td">
-                    {!! $body !!}
+                    {!! $body ?? $slot ?? '' !!}
                 </td>
             </tr>
             <tr>

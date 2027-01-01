@@ -59,7 +59,7 @@
                             <td>{{ $s->staffDetail?->position ?? 'Staff Associate' }}</td>
                             <td><span class="badge {{ $s->portal_access ? 'badge-success' : 'badge-danger' }}">{{ $s->portal_access ? 'Active' : 'Suspended' }}</span></td>
                             <td class="text-right">
-                                <a href="{{ route('admin.staff.ledger', $s->id) }}" class="btn btn-xs btn-outline-warning mr-1">Ledger</a>
+                                <a href="{{ route('admin.staff.ledger.index', $s->id) }}" class="btn btn-xs btn-outline-warning mr-1">Ledger</a>
                                 <a href="{{ route('admin.staff.time-logs', $s->id) }}" class="btn btn-xs btn-outline-info">Time Logs</a>
                             </td>
                         </tr>

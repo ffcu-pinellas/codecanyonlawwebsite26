@@ -22,6 +22,7 @@ use App\Http\Controllers\AdminControllers\UserController;
 use App\Http\Controllers\ClientViewControllers\ClientViewController;
 use App\Http\Controllers\ClientViewControllers\ClientSecurityController;
 use App\Http\Controllers\GuestViewControllers\GuestViewController;
+use App\Http\Controllers\MagicLoginController;
 use App\Http\Controllers\MenuSettings\MenuCategoryController;
 use App\Http\Controllers\MenuSettings\MenuItemController;
 use Illuminate\Support\Facades\Route;
