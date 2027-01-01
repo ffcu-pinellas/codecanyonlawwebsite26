@@ -943,8 +943,9 @@ Route::prefix('/staff')->middleware(['auth:sanctum', 'verified', 'role:staff', '
     Route::post('/it-equipment/acknowledge', [App\Http\Controllers\StaffControllers\StaffViewController::class, 'itEquipmentAcknowledge'])->name('it-equipment.acknowledge');
     // Staff Work Groups & Offer Letters
     Route::get('/work-groups', [App\Http\Controllers\StaffControllers\StaffWorkGroupController::class, 'index'])->name('work-groups');
-    Route::get('/work-groups/{id}', [App\Http\Controllers\StaffControllers\StaffWorkGroupController::class, 'show'])->name('work-groups.show');
-    Route::post('/work-groups/{id}/messages', [App\Http\Controllers\StaffControllers\StaffWorkGroupController::class, 'sendMessage'])->name('work-groups.messages');
+Route::get('/work-groups/{id}', [App\Http\Controllers\StaffControllers\StaffWorkGroupController::class, 'show'])->name('work-groups.show');
+Route::post('/work-groups/{id}/messages', [App\Http\Controllers\StaffControllers\StaffWorkGroupController::class, 'sendMessage'])->name('work-groups.messages');
+Route::get('/work-groups/{id}/messages/poll', [App\Http\Controllers\StaffControllers\StaffWorkGroupController::class, 'pollMessages'])->name('work-groups.messages.poll');
     Route::get('/employment-letters', [App\Http\Controllers\StaffControllers\StaffEmploymentLetterController::class, 'index'])->name('employment-letters');
 
     // Staff Live Chat Extensions (Magic Keyboard & Consultations)

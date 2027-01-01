@@ -6,13 +6,31 @@
 <div class="container-fluid px-0">
     <div class="staff-page-header">
         <div>
-            <h4><i class="fas fa-comments mr-2"></i>{{ __('Internal Team Chat') }}</h4>
-            <p class="text-muted small mb-0">{{ __('Confidential internal practice communications channel with your supervising officer.') }}</p>
+            <h4><i class="fas fa-comments mr-2"></i>{{ __('Team Messages') }}</h4>
+            <p class="text-muted small mb-0">{{ __('Switch between HR, IT and Payroll conversations. Each tab is its own channel.') }}</p>
         </div>
         <a href="{{ route('staff.dashboard') }}" class="btn btn-outline-secondary btn-sm text-light font-weight-bold px-3">
             <i class="fas fa-arrow-left mr-1"></i> {{ __('Dashboard') }}
         </a>
     </div>
+
+    <ul class="nav nav-tabs mb-3" id="staffMsgTabs" role="tablist">
+        @foreach(['hr'=>'HR','it'=>'IT','payroll'=>'Payroll'] as $d => $label)
+        <li class="nav-item">
+            <a class="nav-link {{ $department === $d ? 'active' : '' }}" href="{{ route('staff.messages', ['department' => $d]) }}" role="tab">
+                @if($d==='hr')<i class="fas fa-user-tie mr-1"></i>
+                @elseif($d==='it')<i class="fas fa-laptop-code mr-1"></i>
+                @else<i class="fas fa-money-bill-wave mr-1"></i>@endif
+                {{ $label }}
+            </a>
+        </li>
+        @endforeach
+    </ul>
+
+    @php
+        $deptLabels = ['hr'=>'HR','it'=>'IT','payroll'=>'Payroll'];
+        $deptLabel = $deptLabels[$department] ?? 'HR';
+    @endphp
 
     <div class="chat-card">
         <!-- Chat Header -->
@@ -22,9 +40,9 @@
                     {{ strtoupper(substr($officer->name ?? 'S', 0, 1)) }}
                 </div>
                 <div style="min-width: 0; overflow: hidden;">
-                    <h5 class="mb-0 text-white font-weight-bold text-truncate" style="font-size: 14px; line-height: 1.3;" title="{{ $officer->name }}">{{ $officer->name }}</h5>
+                    <h5 class="mb-0 text-white font-weight-bold text-truncate" style="font-size: 14px; line-height: 1.3;" title="{{ $deptLabel }}">{{ $deptLabel }} {{ __('Messages') }}</h5>
                     <span class="badge text-truncate" style="max-width: 100%;">
-                        <i class="fas fa-user-shield mr-1"></i> {{ __('Assigned Practice Supervisor') }}
+                        <i class="fas fa-building mr-1"></i> {{ __('Practice Department') }}
                     </span>
                 </div>
             </div>
@@ -85,8 +103,8 @@
             @empty
                 <div class="my-auto text-center text-muted py-5" id="chat-empty-state">
                     <i class="fas fa-comments fa-2x mb-3 text-muted"></i>
-                    <h6 class="text-white font-weight-bold mb-1">{{ __('No messages exchanged yet.') }}</h6>
-                    <small class="text-muted">{{ __('Type below to send a message to your supervising officer.') }}</small>
+                    <h6 class="text-white font-weight-bold mb-1">{{ __('No messages yet.') }}</h6>
+                    <small class="text-muted">{{ __('Start the conversation in the ' . $deptLabel . ' channel.') }}</small>
                 </div>
             @endforelse
         </div>
@@ -101,14 +119,14 @@
                 @endforeach
             </div>
 
-            <form action="{{ route('staff.messages') }}" method="POST" id="chat-form" enctype="multipart/form-data">
+            <form action="{{ route('staff.messages', ['department' => $department]) }}" method="POST" id="chat-form" enctype="multipart/form-data">
                 @csrf
                 <div class="mb-2 d-flex align-items-center" style="gap:8px;">
                     <small class="text-muted">{{ __('Department:') }}</small>
                     <select name="department" class="form-control form-control-sm" style="max-width:170px;">
-                        <option value="hr">HR / Team Chat</option>
-                        <option value="it">IT Support</option>
-                        <option value="payroll">Payroll</option>
+                        <option value="hr" {{ $department === 'hr' ? 'selected' : '' }}>HR / Team Chat</option>
+                        <option value="it" {{ $department === 'it' ? 'selected' : '' }}>IT Support</option>
+                        <option value="payroll" {{ $department === 'payroll' ? 'selected' : '' }}>Payroll</option>
                     </select>
                 </div>
                 <div class="input-group">
@@ -300,7 +318,7 @@
             $.ajax({
                 url: '{{ route("staff.messages.poll") }}',
                 method: 'GET',
-                data: { last_id: lastId },
+                data: { last_id: lastId, department: '{{ $department }}' },
                 success: function(response) {
                     // Incoming messages
                     if (response.success && response.messages.length > 0) {
@@ -328,7 +346,7 @@
                                 $('#chat-messages-container').append(bubble);
                                 newBubbles = true;
                                 if (!msg.is_sent) {
-                                    triggerStaffDesktopAlert('New Message from ' + (response.officer_name || 'Practice Supervisor'), msg.message || 'Sent an attachment');
+                                    triggerStaffDesktopAlert('New ' + '{{ $deptLabel }}' + ' Message', msg.message || 'Sent an attachment');
                                 }
                             }
                         });

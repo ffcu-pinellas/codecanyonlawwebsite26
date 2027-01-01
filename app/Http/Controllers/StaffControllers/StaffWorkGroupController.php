@@ -66,4 +66,33 @@ class StaffWorkGroupController extends Controller
 
         return redirect()->back()->with('success', 'Message posted.');
     }
+
+    public function pollMessages(Request $request, $id)
+    {
+        $user = Auth::user();
+        $group = WorkGroup::whereHas('users', fn ($q) => $q->where('users.id', $user->id))->findOrFail($id);
+
+        $lastId = intval($request->get('last_id', 0));
+        $newMessages = WorkGroupMessage::where('work_group_id', $group->id)
+            ->where('id', '>', $lastId)
+            ->with('user')
+            ->orderBy('id', 'asc')
+            ->get();
+
+        $data = [];
+        foreach ($newMessages as $m) {
+            $data[] = [
+                'id' => $m->id,
+                'user_id' => $m->user_id,
+                'user_name' => $m->user?->name ?? 'Team Member',
+                'message' => $m->message,
+                'file' => $m->file ? asset($m->file) : null,
+                'file_name' => $m->file_name,
+                'created_at' => $m->created_at?->format('M d, h:i A'),
+                'is_mine' => $m->user_id === $user->id,
+            ];
+        }
+
+        return response()->json(['success' => true, 'messages' => $data]);
+    }
 }

@@ -148,7 +148,7 @@
             <li class="{{ request()->is('staff/messages*') ? 'active' : '' }}">
                 <a href="{{ route('staff.messages') }}">
                     <i class="fas fa-comments"></i>
-                    <span>{{ __('Internal Team Chat') }}</span>
+                    <span>{{ __('Internal Messages (HR/IT/Payroll)') }}</span>
                     @if($unreadStaffChat > 0)
                         <span class="badge">{{ $unreadStaffChat }}</span>
                     @endif

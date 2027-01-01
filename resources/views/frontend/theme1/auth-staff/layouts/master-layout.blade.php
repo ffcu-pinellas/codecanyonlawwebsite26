@@ -170,12 +170,24 @@
                         <strong>{{ $__staffUser->name }}</strong>
                         <small>{{ $__staffUser->email }}</small>
                     </div>
+                    @if ($__staffUser->hasModule('dashboard'))
                     <a class="dropdown-item" href="{{ route('staff.dashboard') }}"><i class="fas fa-tachometer-alt"></i>{{ __('Staff Dashboard') }}</a>
+                    @endif
+                    @if ($__staffUser->hasModule('tasks'))
                     <a class="dropdown-item" href="{{ route('staff.tasks.index') }}"><i class="fas fa-tasks"></i>{{ __('Assigned Tasks') }}</a>
+                    @endif
+                    @if ($__staffUser->hasModule('financial_ledger'))
                     <a class="dropdown-item" href="{{ route('staff.financial-ledger') }}"><i class="fas fa-wallet"></i>{{ __('Financial Ledger') }}</a>
+                    @endif
+                    @if ($__staffUser->hasModule('payout_banking'))
                     <a class="dropdown-item" href="{{ route('staff.payment-method') }}"><i class="fas fa-university"></i>{{ __('Direct Deposit Setup') }}</a>
-                    <a class="dropdown-item" href="{{ route('staff.messages') }}"><i class="fas fa-comments"></i>{{ __('Internal Team Chat') }}</a>
+                    @endif
+                    @if ($__staffUser->hasModule('messages'))
+                    <a class="dropdown-item" href="{{ route('staff.messages') }}"><i class="fas fa-comments"></i>{{ __('Team Messages') }}</a>
+                    @endif
+                    @if ($__staffUser->hasModule('profile'))
                     <a class="dropdown-item" href="{{ route('staff.profile') }}"><i class="fas fa-user-cog"></i>{{ __('Profile & Settings') }}</a>
+                    @endif
                     <div class="dropdown-divider"></div>
                     <form action="{{ route('logout') }}" method="POST" id="staffTopNavLogoutForm">
                         @csrf
