@@ -17,12 +17,12 @@
     <ul class="nav nav-tabs mb-3" id="staffMsgTabs" role="tablist">
         @foreach(['hr'=>'HR','it'=>'IT','payroll'=>'Payroll'] as $d => $label)
         <li class="nav-item">
-            <a class="nav-link {{ $department === $d ? 'active' : '' }}" href="{{ route('staff.messages', ['department' => $d]) }}" role="tab">
+            <button class="nav-link {{ $department === $d ? 'active' : '' }}" data-dept="{{ $d }}" role="tab" style="cursor:pointer;">
                 @if($d==='hr')<i class="fas fa-user-tie mr-1"></i>
                 @elseif($d==='it')<i class="fas fa-laptop-code mr-1"></i>
                 @else<i class="fas fa-money-bill-wave mr-1"></i>@endif
                 {{ $label }}
-            </a>
+            </button>
         </li>
         @endforeach
     </ul>
@@ -219,6 +219,8 @@
         if (container) {
             container.scrollTop = container.scrollHeight;
         }
+        // Init poll cursor to newest message in the active department
+        window.__staffLastId = getLastMessageId();
 
         // Web Audio Chime generator
         function playStaffChime() {
@@ -301,6 +303,8 @@
             return lastId;
         }
 
+        let staffActiveDepartment = '{{ $department }}';
+
         function receiptStatusHtml(readAt, receiptsEnabled) {
             if (readAt) return '<i class="fas fa-check-double text-info"></i> Read';
             if (!receiptsEnabled) return '<i class="fas fa-eye-slash"></i> Receipts off';
@@ -313,13 +317,83 @@
             });
         }
 
+        function renderStaffMessages(data) {
+            const container = document.getElementById('chat-messages-container');
+            if (!container) return;
+            // Update header per department
+            const labels = { hr: 'HR', it: 'IT', payroll: 'Payroll' };
+            const dl = labels[data.department] || 'HR';
+            const hdr = container.parentElement.querySelector('.chat-header h5');
+            if (hdr) hdr.textContent = dl + ' Messages';
+            const badge = container.parentElement.querySelector('.chat-header .badge');
+            if (badge) badge.innerHTML = '<i class="fas fa-building mr-1"></i> ' + dl + ' Practice Department';
+            // Update the department select default
+            const sel = document.querySelector('#chat-form select[name="department"]');
+            if (sel) sel.value = data.department;
+
+            // Re-render all messages
+            container.innerHTML = '';
+            if (!data.messages.length) {
+                container.innerHTML = '<div class="my-auto text-center text-muted py-5"><i class="fas fa-comments fa-2x mb-3 text-muted"></i><h6 class="text-white font-weight-bold mb-1">No messages yet.</h6><small class="text-muted">Start the conversation in the ' + dl + ' channel.</small></div>';
+                return;
+            }
+            data.messages.forEach(function(msg) {
+                let bubbleClass = msg.is_sent ? 'chat-bubble chat-bubble-sent align-self-end' : 'chat-bubble chat-bubble-received align-self-start';
+                let timeColor = msg.is_sent ? 'rgba(255, 255, 255, 0.7)' : '#7f8c8d';
+                let fileHtml = '';
+                if (msg.file) {
+                    fileHtml = `<div class="mt-1"><a href="${msg.file}" target="_blank" class="text-warning font-weight-bold small text-decoration-none"><i class="fas fa-file-alt mr-1"></i> ${escapeHtml(msg.file_name || 'Attached Document')}</a></div>`;
+                }
+                let statusHtml = '';
+                if (msg.is_sent) {
+                    statusHtml = `<span class="chat-status" style="font-size: 0.6rem; margin-left: 6px;">${receiptStatusHtml(msg.read_at, data.receipts_enabled)}</span>`;
+                }
+                let bubble = `<div class="chat-bubble ${bubbleClass}" data-msg-id="${msg.id}">
+                    ${msg.message ? `<div class="chat-text">${escapeHtml(msg.message)}</div>` : ''}
+                    ${fileHtml}
+                    <span class="chat-time" style="color: ${timeColor}">${msg.created_at}${statusHtml}</span>
+                </div>`;
+                container.insertAdjacentHTML('beforeend', bubble);
+            });
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function switchStaffTab(dept) {
+            if (dept === staffActiveDepartment) return;
+            staffActiveDepartment = dept;
+            $('#staffMsgTabs .nav-link').removeClass('active');
+            $(`#staffMsgTabs .nav-link[data-dept="${dept}"]`).addClass('active');
+            $.ajax({
+                url: '{{ route("staff.messages.list") }}',
+                method: 'GET',
+                data: { department: dept },
+                success: function(response) {
+                    if (response.success) {
+                        renderStaffMessages(response);
+                        // Reset poll cursor to newest id
+                        const last = response.messages.length ? response.messages[response.messages.length - 1].id : 0;
+                        window.__staffLastId = last;
+                    }
+                },
+                error: function() { /* keep current tab */ }
+            });
+        }
+
+        $(document).on('click', '#staffMsgTabs .nav-link', function(e) {
+            e.preventDefault();
+            switchStaffTab($(this).data('dept'));
+        });
+
         function pollMessages() {
-            let lastId = getLastMessageId();
+            let lastId = window.__staffLastId || getLastMessageId();
             $.ajax({
                 url: '{{ route("staff.messages.poll") }}',
                 method: 'GET',
-                data: { last_id: lastId, department: '{{ $department }}' },
+                data: { last_id: lastId, department: staffActiveDepartment },
                 success: function(response) {
+                    if (response.success) {
+                        window.__staffLastId = Math.max(window.__staffLastId || 0, lastId, response.messages.length ? response.messages[response.messages.length - 1].id : 0);
+                    }
                     // Incoming messages
                     if (response.success && response.messages.length > 0) {
                         $('#chat-empty-state').remove();
@@ -346,7 +420,7 @@
                                 $('#chat-messages-container').append(bubble);
                                 newBubbles = true;
                                 if (!msg.is_sent) {
-                                    triggerStaffDesktopAlert('New ' + '{{ $deptLabel }}' + ' Message', msg.message || 'Sent an attachment');
+                                    triggerStaffDesktopAlert('New ' + (['hr','it','payroll'].indexOf(staffActiveDepartment)>=0 ? ({hr:'HR',it:'IT',payroll:'Payroll'}[staffActiveDepartment] || 'HR') : 'HR') + ' Message', msg.message || 'Sent an attachment');
                                 }
                             }
                         });

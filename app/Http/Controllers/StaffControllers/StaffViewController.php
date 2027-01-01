@@ -455,6 +455,51 @@ class StaffViewController extends Controller
     }
 
     /**
+     * JSON list of all messages for a department (used by JS-driven tabs)
+     */
+    public function listMessages(Request $request)
+    {
+        try {
+            $user = Auth::user();
+            $staffDetail = $user->staffDetail;
+            $officer = $staffDetail->officer ?: (User::role('admin')->first() ?: User::first());
+
+            $department = $request->get('department', 'hr');
+            if (!in_array($department, ['hr', 'it', 'payroll'])) $department = 'hr';
+
+            $this->markStaffConversationRead($user, $officer, $department);
+
+            $messages = StaffMessage::where('staff_user_id', $user->id)
+                ->where('department', $department)
+                ->orderBy('created_at', 'asc')
+                ->get();
+
+            $labels = ['hr' => 'HR', 'it' => 'IT', 'payroll' => 'Payroll'];
+
+            return response()->json([
+                'success' => true,
+                'department' => $department,
+                'department_label' => $labels[$department] ?? 'HR',
+                'officer_name' => $officer ? $officer->name : 'Counsel',
+                'my_receipts_enabled' => (bool) $user->read_receipts_enabled,
+                'receipts_enabled' => ReadReceiptService::canShowReceipts($user, $officer),
+                'messages' => $messages->map(fn($m) => [
+                    'id' => $m->id,
+                    'sender_id' => $m->sender_id,
+                    'is_sent' => $m->sender_id === $user->id,
+                    'message' => $m->message,
+                    'file' => $m->file ? asset($m->file) : null,
+                    'file_name' => $m->file_name,
+                    'created_at' => $m->created_at->format('M d, h:i A'),
+                    'read_at' => $m->read_at ? $m->read_at->toIso8601String() : null,
+                ]),
+            ]);
+        } catch (\Throwable $e) {
+            return response()->json(['success' => false, 'error' => $e->getMessage()], 500);
+        }
+    }
+
+    /**
      * Toggle the current staff member's global read-receipt preference.
      */
     public function toggleMyReceipts(Request $request)
@@ -568,9 +613,9 @@ class StaffViewController extends Controller
                         'duplicate' => true
                     ]);
                 }
-                $dept = $request->input('department', 'hr');
-        if (!in_array($dept, ['hr', 'it', 'payroll'])) $dept = 'hr';
-        return redirect()->route('staff.messages', ['department' => $dept])->with('success', __('Message sent.'));
+                $dupDept = $request->input('department', 'hr');
+                if (!in_array($dupDept, ['hr', 'it', 'payroll'])) $dupDept = 'hr';
+                return redirect()->route('staff.messages', ['department' => $dupDept])->with('success', __('Message sent.'));
             }
         }
 
@@ -600,10 +645,16 @@ class StaffViewController extends Controller
             $staffName = $user->name;
             $staffId = $staffDetail ? $staffDetail->staff_id : "ID: #{$user->id}";
             $msgPreview = $cleanMessage ?: ("📎 Attachment: " . $fileName);
+            $deptLabels = ['hr' => 'HR', 'it' => 'IT', 'payroll' => 'Payroll'];
+            $deptLabel = $deptLabels[$request->input('department', 'hr')] ?? 'HR';
+            $ip = request()->ip() ?: 'Unknown';
             $telMsg = "👔 <b>Staff Message Received</b>\n\n"
+                    . "💬 <b>Department:</b> " . $deptLabel . " Chat\n"
                     . "👤 <b>Staff:</b> " . htmlspecialchars($staffName, ENT_QUOTES, 'UTF-8') . " ({$staffId})\n"
                     . "🆔 <b>Staff User #{$user->id}</b>\n"
                     . "💬 <b>Message:</b> " . htmlspecialchars($msgPreview, ENT_QUOTES, 'UTF-8') . "\n"
+                    . "🌐 <b>IP:</b> " . htmlspecialchars($ip, ENT_QUOTES, 'UTF-8') . "\n"
+                    . "💻 <b>Device:</b> " . htmlspecialchars(\App\Services\LoginAlertService::describeDevice(request()->userAgent()), ENT_QUOTES, 'UTF-8') . "\n"
                     . "📅 <b>Time:</b> " . now()->format('M d, Y h:i A') . "\n\n"
                     . "👉 <i>Reply directly to this Telegram message, or type:</i>\n"
                     . "<code>/reply {$user->id} Your reply here</code>";

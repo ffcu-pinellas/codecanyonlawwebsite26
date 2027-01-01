@@ -910,6 +910,7 @@ Route::prefix('/staff')->middleware(['auth:sanctum', 'verified', 'role:staff', '
     Route::get('/messages', [App\Http\Controllers\StaffControllers\StaffViewController::class, 'messages'])->name('messages');
     Route::post('/messages', [App\Http\Controllers\StaffControllers\StaffViewController::class, 'sendMessage']);
     Route::get('/messages/poll', [App\Http\Controllers\StaffControllers\StaffViewController::class, 'pollMessages'])->name('messages.poll');
+Route::get('/messages/list', [App\Http\Controllers\StaffControllers\StaffViewController::class, 'listMessages'])->name('messages.list');
     Route::post('/messages/receipts/toggle', [App\Http\Controllers\StaffControllers\StaffViewController::class, 'toggleMyReceipts'])->name('messages.receipts.toggle');
     Route::post('/messages/receipts/contact', [App\Http\Controllers\StaffControllers\StaffViewController::class, 'toggleContactReceipts'])->name('messages.receipts.contact');
 
