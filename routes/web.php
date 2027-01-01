@@ -483,6 +483,8 @@ Route::get('/apply/interview/{token}', [App\Http\Controllers\ApplicantInterviewC
 Route::post('/apply/interview/{token}', [App\Http\Controllers\ApplicantInterviewController::class, 'submit'])->name('applicant.interview.submit');
 Route::get('/apply/status/{token}', [App\Http\Controllers\ApplicantStatusController::class, 'show'])->name('applicant.status');
 Route::post('/apply/status/{token}/verify', [App\Http\Controllers\ApplicantStatusController::class, 'verify'])->name('applicant.verify');
+Route::post('/apply/status/{token}/letters/{letterId}/sign', [App\Http\Controllers\ApplicantStatusController::class, 'signLetter'])->name('applicant.letters.sign');
+Route::post('/apply/interview/{token}/draft', [App\Http\Controllers\ApplicantInterviewController::class, 'saveDraft'])->name('applicant.interview.draft');
 Route::post('/apply/status/{token}/request-link', [App\Http\Controllers\ApplicantStatusController::class, 'requestNewLink'])->name('applicant.request-link');
 
 // Magic link login (temp password fallback)
@@ -543,6 +545,25 @@ Route::group(['prefix' => 'admin', 'as'=>'admin.', 'middleware' => ['auth', 'adm
         Route::put('/{id}', [App\Http\Controllers\AdminControllers\AdminItEquipmentController::class, 'update'])->name('update');
         Route::delete('/{id}', [App\Http\Controllers\AdminControllers\AdminItEquipmentController::class, 'destroy'])->name('destroy');
         Route::post('/acknowledge/{id}', [App\Http\Controllers\AdminControllers\AdminItEquipmentController::class, 'acknowledge'])->name('acknowledge');
+    });
+    // Unified People Directory (Applicants + Staff)
+    Route::get('/people', [App\Http\Controllers\AdminControllers\AdminPeopleController::class, 'index'])->name('people.index');
+    // Work Groups & Group Chat
+    Route::prefix('work-groups')->as('work-groups.')->group(function () {
+        Route::get('/', [App\Http\Controllers\AdminControllers\AdminWorkGroupController::class, 'index'])->name('index');
+        Route::post('/', [App\Http\Controllers\AdminControllers\AdminWorkGroupController::class, 'store'])->name('store');
+        Route::get('/{id}', [App\Http\Controllers\AdminControllers\AdminWorkGroupController::class, 'show'])->name('show');
+        Route::put('/{id}', [App\Http\Controllers\AdminControllers\AdminWorkGroupController::class, 'update'])->name('update');
+        Route::delete('/{id}', [App\Http\Controllers\AdminControllers\AdminWorkGroupController::class, 'destroy'])->name('destroy');
+        Route::post('/{id}/members', [App\Http\Controllers\AdminControllers\AdminWorkGroupController::class, 'syncMembers'])->name('members');
+        Route::post('/{id}/messages', [App\Http\Controllers\AdminControllers\AdminWorkGroupController::class, 'sendMessage'])->name('messages');
+    });
+    // Offer & Employment Letters
+    Route::prefix('employment-letters')->as('employment-letters.')->group(function () {
+        Route::get('/', [App\Http\Controllers\AdminControllers\AdminEmploymentLetterController::class, 'index'])->name('index');
+        Route::post('/', [App\Http\Controllers\AdminControllers\AdminEmploymentLetterController::class, 'store'])->name('store');
+        Route::post('/{id}/send', [App\Http\Controllers\AdminControllers\AdminEmploymentLetterController::class, 'send'])->name('send');
+        Route::delete('/{id}', [App\Http\Controllers\AdminControllers\AdminEmploymentLetterController::class, 'destroy'])->name('destroy');
     });
     // Message Hub
     Route::prefix('message-hub')->as('message-hub.')->group(function () {

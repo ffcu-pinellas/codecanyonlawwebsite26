@@ -31,12 +31,21 @@ class AdminRecruitmentMessageHubController extends Controller
                 return $t;
             });
 
+        $unreadCounts = [
+            'hr' => StaffMessage::where('sender_id', '!=', Auth::id())->where('read', false)->where(function ($q) {
+                $q->where('department', 'hr')->orWhereNull('department');
+            })->count(),
+            'it' => StaffMessage::where('sender_id', '!=', Auth::id())->where('read', false)->where('department', 'it')->count(),
+            'payroll' => StaffMessage::where('sender_id', '!=', Auth::id())->where('read', false)->where('department', 'payroll')->count(),
+        ];
+
         $myReceiptsEnabled = (bool) (Auth::user()?->read_receipts_enabled ?? true);
 
         return view('backend.pages.recruitment.message-hub.index', compact(
             'staff',
             'applicants',
             'threads',
+            'unreadCounts',
             'myReceiptsEnabled'
         ));
     }

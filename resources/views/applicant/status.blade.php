@@ -138,6 +138,34 @@
         </div>
     @endif
 
+    @if(isset($letters) && $letters->isNotEmpty())
+        <div class="cp-panel">
+            <div class="cp-meta-label" style="color:#fecc56;">{{ __('Offer & Employment Letters') }}</div>
+            @foreach($letters as $letter)
+                <div style="border-top:1px solid #28303f;padding-top:12px;margin-top:12px;">
+                    <h4 style="margin:0 0 6px;font-size:16px;color:#ffffff;">{{ $letter->title }}</h4>
+                    <div style="font-size:13.5px;color:#cbd5e1;white-space:pre-line;margin-bottom:12px;">{{ $letter->body }}</div>
+                    @if($letter->status === 'signed')
+                        <div style="color:#4ade80;font-weight:600;font-size:13.5px;">
+                            <i class="fas fa-check-circle"></i> {{ __('Signed by') }} {{ $letter->signed_name }} {{ __('on') }} {{ $letter->signed_at?->format('M d, Y h:i A') }}
+                        </div>
+                    @else
+                        <form method="POST" action="{{ route('applicant.letters.sign', ['token' => $applicant->token, 'letterId' => $letter->id]) }}">
+                            @csrf
+                            <label class="cp-label">{{ __('Type your full legal name to e-sign and accept') }}</label>
+                            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                                <input type="text" name="signed_name" class="cp-input" style="flex:1;min-width:180px;" required placeholder="{{ $applicant->name }}">
+                                <button type="submit" class="cp-btn cp-btn-primary" style="width:auto;padding:11px 20px;">
+                                    <i class="fas fa-signature"></i> {{ __('Sign & Accept') }}
+                                </button>
+                            </div>
+                        </form>
+                    @endif
+                </div>
+            @endforeach
+        </div>
+    @endif
+
     @if($applicant->token_expires_at)
         <div class="cp-alert-expiry">
             <i class="far fa-calendar-alt"></i>

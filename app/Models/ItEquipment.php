@@ -15,9 +15,13 @@ class ItEquipment extends Model
         'name',
         'category',
         'serial_number',
+        'tracking_number',
+        'carrier',
+        'expected_delivery_at',
         'asset_tag',
         'status',
         'assigned_to',
+        'applicant_id',
         'assigned_at',
         'acknowledged_at',
         'notes',
@@ -26,13 +30,16 @@ class ItEquipment extends Model
     protected $casts = [
         'assigned_at' => 'datetime',
         'acknowledged_at' => 'datetime',
+        'expected_delivery_at' => 'date',
     ];
 
     public const STATUSES = [
         'available',
+        'preparing',
         'requested',
         'ordered',
         'pending_delivery',
+        'shipped',
         'assigned',
         'in_use',
         'returned',
@@ -47,5 +54,10 @@ class ItEquipment extends Model
     public function assignee()
     {
         return $this->belongsTo(User::class, 'assigned_to');
+    }
+
+    public function applicant()
+    {
+        return $this->belongsTo(Applicant::class, 'applicant_id');
     }
 }

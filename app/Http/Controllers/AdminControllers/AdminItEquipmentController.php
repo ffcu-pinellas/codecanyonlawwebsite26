@@ -11,12 +11,13 @@ class AdminItEquipmentController extends Controller
 {
     public function index()
     {
-        $equipment = ItEquipment::with('assignee')->orderBy('created_at', 'desc')->get();
+        $equipment = ItEquipment::with(['assignee', 'applicant'])->orderBy('created_at', 'desc')->get();
         $staff = User::role('staff')->orderBy('name')->get();
+        $applicants = \App\Models\Applicant::orderBy('name')->get();
         $statuses = ItEquipment::STATUSES;
         $categories = ItEquipment::CATEGORIES;
 
-        return view('backend.pages.it-equipment.index', compact('equipment', 'staff', 'statuses', 'categories'));
+        return view('backend.pages.it-equipment.index', compact('equipment', 'staff', 'applicants', 'statuses', 'categories'));
     }
 
     public function store(Request $request)
@@ -25,9 +26,13 @@ class AdminItEquipmentController extends Controller
             'name' => 'required|string|max:255',
             'category' => 'required|string|max:100',
             'serial_number' => 'nullable|string|max:150',
+            'tracking_number' => 'nullable|string|max:150',
+            'carrier' => 'nullable|string|max:100',
+            'expected_delivery_at' => 'nullable|date',
             'asset_tag' => 'nullable|string|max:100|unique:it_equipment,asset_tag',
             'status' => ['required', \Illuminate\Validation\Rule::in(ItEquipment::STATUSES)],
             'assigned_to' => 'nullable|exists:users,id',
+            'applicant_id' => 'nullable|exists:applicants,id',
             'notes' => 'nullable|string',
         ]);
 

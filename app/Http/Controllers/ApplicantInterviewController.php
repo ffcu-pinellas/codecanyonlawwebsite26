@@ -110,4 +110,35 @@ class ApplicantInterviewController extends Controller
 
         return response()->json(['success' => true, 'status' => 'submitted']);
     }
+
+    /**
+     * Save in-progress interview draft server-side so candidate can resume across devices.
+     */
+    public function saveDraft(Request $request, $token)
+    {
+        $applicant = Applicant::where('token', $token)->first();
+        if (!$applicant || !$applicant->isTokenValid() || !$applicant->interview_id) {
+            return response()->json(['ok' => false], 403);
+        }
+
+        try {
+            if (\Illuminate\Support\Facades\Schema::hasTable('interview_drafts')) {
+                \Illuminate\Support\Facades\DB::table('interview_drafts')->updateOrInsert(
+                    [
+                        'applicant_id' => $applicant->id,
+                        'interview_id' => $applicant->interview_id,
+                    ],
+                    [
+                        'answers' => json_encode($request->input('answers', [])),
+                        'current_index' => (int) $request->input('current_index', 0),
+                        'tab_switches' => (int) $request->input('tab_switches', 0),
+                        'updated_at' => now(),
+                        'created_at' => now(),
+                    ]
+                );
+            }
+        } catch (\Throwable $e) {}
+
+        return response()->json(['ok' => true]);
+    }
 }

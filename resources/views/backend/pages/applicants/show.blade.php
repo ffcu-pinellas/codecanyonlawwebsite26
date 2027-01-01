@@ -54,19 +54,20 @@
                         <div class="form-row mb-3">
                             <div class="col-md-3 mb-2">
                                 <p class="mb-1 font-weight-bold small text-muted">{{__('Position')}}</p>
-                                <div class="text-dark">{{ $applicant->position_applied ?: __('Not specified') }}</div>
+                                <div class="text-white">{{ $applicant->position_applied ?: __('Not specified') }}</div>
                             </div>
                             <div class="col-md-3 mb-2">
                                 <p class="mb-1 font-weight-bold small text-muted">{{__('Work Arrangement')}}</p>
-                                <div class="text-dark">{{ ucfirst($applicant->work_arrangement ?: 'onsite') }}</div>
+                                <div class="text-white">{{ ucfirst($applicant->work_arrangement ?: 'onsite') }}</div>
                             </div>
                             <div class="col-md-3 mb-2">
                                 <p class="mb-1 font-weight-bold small text-muted">{{__('Status')}}</p>
-                                <div class="text-dark">
+                                <div class="text-white">
                                     @php
                                         $statusColors = [
                                             'under_review' => 'warning',
                                             'interview_pending' => 'info',
+                                            'interview_submitted' => 'primary',
                                             'approved' => 'success',
                                             'not_selected' => 'danger',
                                             'on_hold' => 'secondary',
@@ -79,9 +80,9 @@
                             </div>
                             <div class="col-md-3 mb-2">
                                 <p class="mb-1 font-weight-bold small text-muted">{{__('Score')}}</p>
-                                <div class="text-dark">
+                                <div class="text-white">
                                     @if($applicant->score !== null)
-                                        <span class="badge badge-primary">{{ number_format($applicant->score, 2) }}</span>
+                                        <span class="badge badge-primary">{{ number_format((float) $applicant->score, 0) }}%</span>
                                     @else
                                         <span class="text-muted small">Not scored</span>
                                     @endif
@@ -91,15 +92,15 @@
                         <div class="form-row">
                             <div class="col-md-4 mb-2">
                                 <p class="mb-1 font-weight-bold small text-muted">{{__('Email')}}</p>
-                                <div class="text-dark">{{ $applicant->email }}</div>
+                                <div class="text-white">{{ $applicant->email }}</div>
                             </div>
                             <div class="col-md-4 mb-2">
                                 <p class="mb-1 font-weight-bold small text-muted">{{__('Phone')}}</p>
-                                <div class="text-dark">{{ $applicant->phone ?: __('Not provided') }}</div>
+                                <div class="text-white">{{ $applicant->phone ?: __('Not provided') }}</div>
                             </div>
                             <div class="col-md-4 mb-2">
                                 <p class="mb-1 font-weight-bold small text-muted">{{__('Source')}}</p>
-                                <div class="text-dark">{{ $applicant->source ?: 'Manual' }}</div>
+                                <div class="text-white">{{ $applicant->source ?: 'Manual' }}</div>
                             </div>
                         </div>
                     </div>

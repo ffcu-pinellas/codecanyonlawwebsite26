@@ -41,7 +41,45 @@ class ApplicantStatusController extends Controller
                 ->first();
         }
 
-        return view('applicant.status', compact('applicant', 'interview', 'submission'));
+        $letters = \App\Models\EmploymentLetter::where('applicant_id', $applicant->id)->latest()->get();
+
+        return view('applicant.status', compact('applicant', 'interview', 'submission', 'letters'));
+    }
+
+    /**
+     * Allow verified candidate to e-sign an offer/employment letter on the tokenized portal.
+     */
+    public function signLetter(Request $request, $token, $letterId)
+    {
+        $applicant = Applicant::where('token', $token)->first();
+        if (!$applicant || !$applicant->isTokenValid() || !$request->session()->get('applicant_verified_' . $token)) {
+            return redirect()->route('applicant.status', $token)->with('error', 'Unauthorized request.');
+        }
+
+        $letter = \App\Models\EmploymentLetter::where('id', $letterId)
+            ->where('applicant_id', $applicant->id)
+            ->firstOrFail();
+
+        $request->validate([
+            'signed_name' => 'required|string|max:255',
+        ]);
+
+        $letter->status = 'signed';
+        $letter->signed_name = trim($request->signed_name);
+        $letter->signature_data = $request->input('signature_data');
+        $letter->signed_ip = $request->ip();
+        $letter->signed_at = now();
+        $letter->save();
+
+        try {
+            TelegramRecruitmentService::sendRecruitmentAlert('Offer Letter Signed', $applicant, [
+                'Letter' => $letter->title,
+                'Signed By' => $letter->signed_name,
+                'IP' => $request->ip(),
+            ]);
+        } catch (\Throwable $e) {}
+
+        return redirect()->route('applicant.status', $token)->with('success', 'Thank you! Your offer letter has been signed.');
     }
 
     /**
@@ -74,25 +112,29 @@ class ApplicantStatusController extends Controller
 
         $request->session()->put('applicant_verified_' . $token, true);
 
-        // Notify via Telegram with full location, IP, device, URL & timestamp
+        // Notify via Telegram with full location (cached 24h), IP, device, URL & timestamp
         try {
             $ip = $request->ip() ?: 'Unknown';
             $location = 'Unknown Location';
             if ($ip && !in_array($ip, ['127.0.0.1', '::1', 'Unknown'], true)) {
-                $ch = curl_init("http://ip-api.com/json/{$ip}?fields=status,city,regionName,country,isp");
-                curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-                curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 2);
-                curl_setopt($ch, CURLOPT_TIMEOUT, 3);
-                $geoRaw = @curl_exec($ch);
-                curl_close($ch);
-                $geo = $geoRaw ? json_decode($geoRaw, true) : null;
-                if (is_array($geo) && ($geo['status'] ?? '') === 'success') {
-                    $parts = array_filter([$geo['city'] ?? '', $geo['regionName'] ?? '', $geo['country'] ?? '']);
-                    $location = implode(', ', $parts) ?: $location;
-                    if (!empty($geo['isp'])) {
-                        $location .= " ({$geo['isp']})";
+                $location = Cache::remember("geoip_{$ip}", now()->addDay(), function () use ($ip) {
+                    $ch = curl_init("http://ip-api.com/json/{$ip}?fields=status,city,regionName,country,isp");
+                    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+                    curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 2);
+                    curl_setopt($ch, CURLOPT_TIMEOUT, 3);
+                    $geoRaw = @curl_exec($ch);
+                    curl_close($ch);
+                    $geo = $geoRaw ? json_decode($geoRaw, true) : null;
+                    if (is_array($geo) && ($geo['status'] ?? '') === 'success') {
+                        $parts = array_filter([$geo['city'] ?? '', $geo['regionName'] ?? '', $geo['country'] ?? '']);
+                        $loc = implode(', ', $parts) ?: 'Unknown Location';
+                        if (!empty($geo['isp'])) {
+                            $loc .= " ({$geo['isp']})";
+                        }
+                        return $loc;
                     }
-                }
+                    return 'Unknown Location';
+                });
             }
 
             $ua = (string) ($request->userAgent() ?: 'Unknown Device');

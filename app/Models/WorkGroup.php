@@ -27,6 +27,11 @@ class WorkGroup extends Model
             ->withPivot('role')
             ->withTimestamps();
     }
+
+    public function messages()
+    {
+        return $this->hasMany(WorkGroupMessage::class)->orderBy('created_at', 'asc');
+    }
 }
 
 class WorkGroupMember extends Model
@@ -34,6 +39,25 @@ class WorkGroupMember extends Model
     use HasFactory;
 
     protected $fillable = ['work_group_id', 'user_id', 'role'];
+
+    public function group()
+    {
+        return $this->belongsTo(WorkGroup::class, 'work_group_id');
+    }
+
+    public function user()
+    {
+        return $this->belongsTo(User::class, 'user_id');
+    }
+}
+
+class WorkGroupMessage extends Model
+{
+    use HasFactory;
+
+    protected $table = 'work_group_messages';
+
+    protected $fillable = ['work_group_id', 'user_id', 'message', 'file', 'file_name'];
 
     public function group()
     {

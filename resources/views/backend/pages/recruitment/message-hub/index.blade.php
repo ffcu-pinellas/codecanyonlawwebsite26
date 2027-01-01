@@ -45,16 +45,19 @@
         <li class="nav-item">
             <a class="nav-link active" id="rec-tab-link-hr" data-toggle="tab" href="#rec-pane-hr" role="tab" aria-controls="rec-pane-hr" aria-selected="true">
                 <i class="fas fa-user-tie text-warning mr-1"></i> HR
+                @if(($unreadCounts['hr'] ?? 0) > 0)<span class="badge badge-danger ml-1">{{ $unreadCounts['hr'] }}</span>@endif
             </a>
         </li>
         <li class="nav-item">
             <a class="nav-link" id="rec-tab-link-it" data-toggle="tab" href="#rec-pane-it" role="tab" aria-controls="rec-pane-it" aria-selected="false">
                 <i class="fas fa-laptop-code text-warning mr-1"></i> IT
+                @if(($unreadCounts['it'] ?? 0) > 0)<span class="badge badge-danger ml-1">{{ $unreadCounts['it'] }}</span>@endif
             </a>
         </li>
         <li class="nav-item">
             <a class="nav-link" id="rec-tab-link-payroll" data-toggle="tab" href="#rec-pane-payroll" role="tab" aria-controls="rec-pane-payroll" aria-selected="false">
                 <i class="fas fa-money-bill-wave text-warning mr-1"></i> Payroll
+                @if(($unreadCounts['payroll'] ?? 0) > 0)<span class="badge badge-danger ml-1">{{ $unreadCounts['payroll'] }}</span>@endif
             </a>
         </li>
     </ul>

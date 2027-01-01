@@ -210,21 +210,24 @@
                     </ul>
                 </li>
 
-                <!-- RECRUITMENT HUB -->
+                <!-- RECRUITMENT & TEAM -->
                 @role('admin')
-                <li class="nav-item has-dropdown {{ request()->is('admin/recruitment*') || request()->is('admin/message-hub*') ? 'active' : '' }}">
+                <li class="nav-item has-dropdown {{ request()->is('admin/recruitment*') || request()->is('admin/people*') || request()->is('admin/work-groups*') || request()->is('admin/employment-letters*') || request()->is('admin/it-equipment*') ? 'active' : '' }}">
                     <a href="javascript:void(0);" class="nav-link">
                         <i class="fas fa-user-plus text-warning"></i>
-                        <span class="link-text">{{ __('Recruitment Hub') }}</span>
+                        <span class="link-text">{{ __('Hiring & Team') }}</span>
                         <span class="badge badge-md"><span class="material-icons h6">chevron_right</span></span>
                     </a>
                     <ul class="dropdown-list">
+                        <li><a href="{{ route('admin.people.index') }}" class="nav-link"><i class="material-icons">chevron_right</i> <span class="link-text">{{ __('All People') }}</span></a></li>
                         <li><a href="{{ route('admin.recruitment.index') }}" class="nav-link"><i class="material-icons">chevron_right</i> <span class="link-text">{{ __('Applicants') }}</span></a></li>
-                        <li><a href="{{ route('admin.recruitment.interviews.index') }}" class="nav-link"><i class="material-icons">chevron_right</i> <span class="link-text">{{ __('Interviews') }}</span></a></li>
+                        <li><a href="{{ route('admin.recruitment.interviews.index') }}" class="nav-link"><i class="material-icons">chevron_right</i> <span class="link-text">{{ __('Interviews & Reviews') }}</span></a></li>
                         <li><a href="{{ route('admin.recruitment.decisions.index') }}" class="nav-link"><i class="material-icons">chevron_right</i> <span class="link-text">{{ __('Decisions') }}</span></a></li>
-                        <li><a href="{{ route('admin.recruitment.onboarding.index') }}" class="nav-link"><i class="material-icons">chevron_right</i> <span class="link-text">{{ __('Onboarding & Modules') }}</span></a></li>
-                        <li><a href="{{ route('admin.recruitment.message-hub.index') }}" class="nav-link"><i class="material-icons">chevron_right</i> <span class="link-text">{{ __('Message Hub (HR / IT / Payroll)') }}</span></a></li>
+                        <li><a href="{{ route('admin.employment-letters.index') }}" class="nav-link"><i class="material-icons">chevron_right</i> <span class="link-text">{{ __('Offer Letters') }}</span></a></li>
+                        <li><a href="{{ route('admin.work-groups.index') }}" class="nav-link"><i class="material-icons">chevron_right</i> <span class="link-text">{{ __('Work Groups') }}</span></a></li>
+                        <li><a href="{{ route('admin.recruitment.message-hub.index') }}" class="nav-link"><i class="material-icons">chevron_right</i> <span class="link-text">{{ __('Messages (HR / IT / Payroll)') }}</span></a></li>
                         <li><a href="{{ route('admin.it-equipment.index') }}" class="nav-link"><i class="material-icons">chevron_right</i> <span class="link-text">{{ __('IT & Equipment') }}</span></a></li>
+                        <li><a href="{{ route('admin.recruitment.onboarding.index') }}" class="nav-link"><i class="material-icons">chevron_right</i> <span class="link-text">{{ __('Portal Access & Modules') }}</span></a></li>
                     </ul>
                 </li>
                 @endrole
