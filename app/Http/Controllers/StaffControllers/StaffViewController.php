@@ -18,6 +18,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Validator;
 
 class StaffViewController extends Controller
@@ -1403,7 +1404,7 @@ class StaffViewController extends Controller
     {
         $request->validate([
             'document_title' => 'required|string|max:255',
-            'document_file' => 'required|file|mimes:pdf,doc,docx,xls,xlsx,csv,jpg,jpeg,png,zip|max:15360',
+            'document_file' => 'required|file|mimes:pdf,doc,docx,txt,xls,xlsx,csv,jpg,jpeg,png,zip|max:15360',
             'recipient_notes' => 'nullable|string|max:2000',
         ]);
 
