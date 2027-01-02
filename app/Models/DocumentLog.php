@@ -28,10 +28,15 @@ class DocumentLog extends Model
         'opened_at'
     ];
 
-    protected $casts = [
-        'sent_to_email' => 'boolean',
-        'opened_at' => 'datetime'
-    ];
+    protected static function boot()
+    {
+        parent::boot();
+        static::creating(function ($model) {
+            if (empty($model->tracking_token)) {
+                $model->tracking_token = \Illuminate\Support\Str::random(40);
+            }
+        });
+    }
 
     public function client()
     {

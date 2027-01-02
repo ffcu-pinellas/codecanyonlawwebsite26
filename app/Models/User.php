@@ -114,16 +114,21 @@ class User extends Authenticatable
      */
     public function hasModule(string $module): bool
     {
-        if (class_exists(ModuleSetting::class) && !ModuleSetting::isEnabled($module)) {
-            return false;
-        }
-
         $modules = $this->enabled_modules;
         if (is_null($modules)) {
             $defaults = ['dashboard', 'tasks', 'messages', 'documents', 'work_groups', 'interviews', 'profile'];
-            return in_array($module, $defaults);
+            if (!in_array($module, $defaults)) {
+                return false;
+            }
+            if (class_exists(ModuleSetting::class) && !ModuleSetting::isEnabled($module)) {
+                return false;
+            }
+            return true;
         }
-        return in_array($module, $modules);
+        if (!in_array($module, $modules)) {
+            return false;
+        }
+        return true;
     }
 
     /**
