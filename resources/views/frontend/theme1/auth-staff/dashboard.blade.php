@@ -89,6 +89,7 @@
                                 }
                             }
                         @endphp
+                                                @if ($user->hasModule('payout_banking'))
                         @if($hasPayoutSetup)
                             @if(!empty($staffDetail->payment_verified))
                                 <span class="badge-exec-green"><i class="fas fa-check-circle mr-1"></i> {{ ($staffDetail->payment_method === 'paycheck') ? __('Paper Check Profile Active') : __('Payout Profile Active') }}</span>
@@ -99,6 +100,7 @@
                             <a href="{{ route('staff.payment-method') }}" class="badge-exec-warn text-decoration-none">
                                 <i class="fas fa-exclamation-triangle mr-1"></i> {{ __('Payout & Banking Profile Required') }}
                             </a>
+                        @endif
                         @endif
                     </div>
                     <div class="text-muted small">
@@ -184,7 +186,9 @@
                 </div>
                 <div class="text-muted small border-top border-secondary pt-2 mt-2 d-flex justify-content-between align-items-center">
                     <span>Employer payable</span>
+                    @if ($user->hasModule('financial_ledger'))
                     <a href="{{ route('staff.financial-ledger') }}" class="text-info font-weight-bold text-decoration-none">{{ __('View Ledger') }} &rarr;</a>
+                    @endif
                 </div>
             </div>
         </div>
@@ -205,9 +209,11 @@
                     <div id="weekly-hours-chart" style="min-height: 250px;"></div>
                 </div>
                 <div class="border-top border-secondary pt-2 mt-2 text-right">
+                    @if ($user->hasModule('financial_ledger'))
                     <a href="{{ route('staff.financial-ledger') }}" class="text-primary small font-weight-bold text-decoration-none">
                         {{ __('Detailed Ledger & Paystubs') }} &rarr;
                     </a>
+                    @endif
                 </div>
             </div>
         </div>

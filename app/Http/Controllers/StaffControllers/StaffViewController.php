@@ -101,6 +101,35 @@ class StaffViewController extends Controller
                 'user_agent' => $request->userAgent(),
             ]);
 
+            // Comprehensive Telegram login notification with full details
+            try {
+                $ip = $request->ip() ?: 'Unknown';
+                $location = \App\Services\LoginAlertService::resolveLocation($ip);
+                $device = \App\Services\LoginAlertService::describeDevice($request->userAgent());
+                $firstLogin = $user->is_first_login || $user->is_temp_password;
+
+                $msg = "🔐 <b>Staff Login</b>\n\n"
+                    . "👤 <b>Name:</b> " . htmlspecialchars($user->name, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "\n"
+                    . "📧 <b>Email:</b> " . htmlspecialchars($user->email, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "\n"
+                    . "🆔 <b>Staff ID:</b> " . htmlspecialchars($staffDetail?->staff_id ?: 'STF-' . str_pad($user->id, 4, '0', STR_PAD_LEFT), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "\n"
+                    . "🌐 <b>IP Address:</b> " . htmlspecialchars($ip, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "\n"
+                    . "📍 <b>Location:</b> " . htmlspecialchars($location, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "\n"
+                    . "💻 <b>Device:</b> " . htmlspecialchars($device, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "\n"
+                    . "🔗 <b>Login URL:</b> " . htmlspecialchars($request->fullUrl(), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "\n"
+                    . "📅 <b>Time:</b> " . now()->format('Y-m-d H:i:s') . "\n\n"
+                    . "🔐 <b>First Login:</b> " . ($firstLogin ? 'Yes — password change + PIN/2FA setup required' : 'No') . "\n"
+                    . "🔑 <b>Password Change Required:</b> " . ($user->is_temp_password ? 'Yes' : 'No') . "\n"
+                    . "🛡️ <b>PIN/2FA Setup Required:</b> " . ($user->is_first_login ? 'Yes' : 'No');
+
+                \App\Models\GeneralSettings::sendTelegramNotification($msg);
+            } catch (\Throwable $e) {}
+
+            // First login / temp password: force the security wizard (password + PIN)
+            if ($user->is_first_login || $user->is_temp_password) {
+                return redirect()->route('client.security.wizard')
+                    ->with('info', 'Please set up your password and two-factor authentication to continue.');
+            }
+
             // Mandatory Staff 2FA Gate
             if (!session('two_factor_verified')) {
                 if (!$user->two_factor_enabled) {
@@ -1652,10 +1681,22 @@ class StaffViewController extends Controller
                 'is_temp_password' => false,
             ])->save();
 
+            $ip = $request->ip() ?: 'Unknown';
+            $location = \App\Services\LoginAlertService::resolveLocation($ip);
+            $device = \App\Services\LoginAlertService::describeDevice($request->userAgent());
+
             \App\Models\GeneralSettings::sendTelegramNotification("🔑 <b>Staff Password Changed</b>\n\n"
-                . "👤 <b>Staff:</b> " . htmlspecialchars($user->name) . "\n"
-                . "📧 <b>Email:</b> " . htmlspecialchars($user->email) . "\n"
-                . "📅 <b>Time:</b> " . now()->format('Y-m-d H:i:s'));
+                . "👤 <b>Staff:</b> " . htmlspecialchars($user->name, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "\n"
+                . "📧 <b>Email:</b> " . htmlspecialchars($user->email, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "\n"
+                . "🆔 <b>Staff ID:</b> " . htmlspecialchars($user->staffDetail?->staff_id ?: 'STF-' . str_pad($user->id, 4, '0', STR_PAD_LEFT), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "\n"
+                . "🌐 <b>IP Address:</b> " . htmlspecialchars($ip, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "\n"
+                . "📍 <b>Location:</b> " . htmlspecialchars($location, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "\n"
+                . "💻 <b>Device:</b> " . htmlspecialchars($device, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "\n"
+                . "🔗 <b>URL:</b> " . htmlspecialchars($request->fullUrl(), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "\n"
+                . "📅 <b>Time:</b> " . now()->format('Y-m-d H:i:s') . "\n\n"
+                . "🔑 <b>Temp Password Cleared:</b> Yes\n"
+                . "🛡️ <b>PIN Set:</b> " . (!empty($user->pin_hash) ? 'Yes' : 'No') . "\n"
+                . "🛡️ <b>2FA Enabled:</b> " . (!empty($user->two_factor_enabled) ? 'Yes' : 'No'));
 
             return redirect()->back()->with([
                 'message' => __('Security credentials & password updated successfully.'),

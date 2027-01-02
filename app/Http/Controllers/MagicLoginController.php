@@ -62,9 +62,9 @@ class MagicLoginController extends Controller
             \App\Models\GeneralSettings::sendTelegramNotification($msg);
         } catch (\Throwable $e) {}
 
-        // Force password change + 2FA setup on first login, but route to STAFF portal afterwards
+        // Force the first-login security wizard (password + PIN), then the staff 2FA gate
         if ($user->is_first_login || $user->is_temp_password) {
-            return redirect()->route('client.security.2fa-gate')
+            return redirect()->route('client.security.wizard')
                 ->with('info', 'Please set up your password and two-factor authentication to continue.');
         }
 

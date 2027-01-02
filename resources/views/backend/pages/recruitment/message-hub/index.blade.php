@@ -158,8 +158,61 @@
         return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     }
 
+    var recCurrentThread = {};
+
+    function loadRecThread(dept, id) {
+        recCurrentThread[dept] = id;
+        var box = document.getElementById('rec-thread-messages-' + dept);
+        box.innerHTML = '<div class="text-muted text-center py-4">Loading messages...</div>';
+
+        fetch("{{ route('admin.recruitment.message-hub.threads.messages', '__ID__') }}".replace('__ID__', id), {
+            headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
+        })
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+            if (!data.success) {
+                box.innerHTML = '<div class="text-danger text-center py-4">Failed to load messages.</div>';
+                return;
+            }
+            var html = '';
+            if (!data.messages || data.messages.length === 0) {
+                html = '<div class="text-muted text-center py-5">No messages yet.</div>';
+            } else {
+                data.messages.forEach(function(m) {
+                    var isMine = m.is_sent;
+                    var bubbleClass = isMine ? 'chat-bubble-sent align-self-end' : 'chat-bubble-received align-self-start';
+                    var timeColor = isMine ? 'rgba(255,255,255,0.75)' : '#a5b4fc';
+                    var status = '';
+                    if (isMine) {
+                        if (m.read_at) {
+                            status = '<span class="chat-status"><i class="fas fa-check-double text-info"></i> Read</span>';
+                        } else if (data.my_receipts_enabled && data.receipts_enabled) {
+                            status = '<span class="chat-status"><i class="fas fa-check"></i> Delivered</span>';
+                        } else {
+                            status = '<span class="chat-status"><i class="fas fa-eye-slash"></i> Receipts off</span>';
+                        }
+                    }
+                    var fileHtml = '';
+                    if (m.file) {
+                        fileHtml = '<div class="mt-1"><a href="' + escapeHubHtml(m.file) + '" target="_blank" class="text-warning font-weight-bold small text-decoration-none"><i class="fas fa-file-alt mr-1"></i> ' + escapeHubHtml(m.file_name || 'Attached Document') + '</a></div>';
+                    }
+                    html += '<div class="' + bubbleClass + '">' +
+                        (m.message ? '<div style="word-wrap:break-word;">' + escapeHubHtml(m.message) + '</div>' : '') +
+                        fileHtml +
+                        '<div style="font-size:0.65rem;color:' + timeColor + ';margin-top:4px;">' + escapeHubHtml(m.created_at) + status + '</div>' +
+                        '</div>';
+                });
+            }
+            box.innerHTML = html;
+            box.scrollTop = box.scrollHeight;
+        })
+        .catch(function() {
+            box.innerHTML = '<div class="text-danger text-center py-4">Error loading messages.</div>';
+        });
+    }
+
     function closeRecThreadView(dept) {
-        document.getElementById('rec-thread-title-' + dept).innerText = dept.toUpperCase() + ' Thread';
+        recCurrentThread[dept] = null;
         document.getElementById('rec-thread-reply-id-' + dept).value = '';
         document.getElementById('rec-thread-reply-btn-' + dept).disabled = true;
         document.getElementById('rec-thread-messages-' + dept).innerHTML = '<div class="text-muted text-center py-5">Select a thread</div>';
@@ -186,6 +239,7 @@
 
             var dept = this.getAttribute('data-dept');
             var id = this.getAttribute('data-thread');
+            recCurrentThread[dept] = id;
             var subject = this.getAttribute('data-subject');
             var recipientId = this.getAttribute('data-recipient');
 
@@ -244,6 +298,7 @@
     var recReceiptToggle = document.getElementById('recMyReceiptsToggle');
     if (recReceiptToggle) {
         recReceiptToggle.addEventListener('change', function() {
+            var next = recReceiptToggle.checked;
             fetch("{{ route('admin.staff.receipts.toggle') }}", {
                 method: 'POST',
                 headers: {
@@ -251,7 +306,21 @@
                     'X-Requested-With': 'XMLHttpRequest',
                     'Accept': 'application/json'
                 }
-            }).catch(function() {});
+            })
+            .then(function(r) { return r.json(); })
+            .then(function(res) {
+                if (res && res.success) {
+                    recReceiptToggle.checked = !!res.enabled;
+                    Object.keys(recCurrentThread).forEach(function(dept) {
+                        if (recCurrentThread[dept]) loadRecThread(dept, recCurrentThread[dept]);
+                    });
+                } else {
+                    recReceiptToggle.checked = !next;
+                }
+            })
+            .catch(function() {
+                recReceiptToggle.checked = !next;
+            });
         });
     }
 </script>
