@@ -1354,7 +1354,7 @@ class StaffViewController extends Controller
             foreach ($letters as $letter) {
                 $exists = \App\Models\DocumentLog::where('staff_id', $user->id)
                     ->where('template_title', $letter->title)
-                    ->exists();
+                    ->first();
                 if (!$exists) {
                     \App\Models\DocumentLog::create([
                         'template_key' => 'offer_letter',
@@ -1366,6 +1366,11 @@ class StaffViewController extends Controller
                         'sent_by' => $letter->created_by,
                         'sent_to_email' => true,
                         'status' => $letter->status ?? 'sent',
+                    ]);
+                } else {
+                    $exists->update([
+                        'content' => str_replace('{{name}}', $user->name, $letter->body),
+                        'action_required' => 'approve',
                     ]);
                 }
             }
