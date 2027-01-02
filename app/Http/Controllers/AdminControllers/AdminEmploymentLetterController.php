@@ -80,7 +80,7 @@ class AdminEmploymentLetterController extends Controller
             }
             $portalUrl = $letter->applicant?->token
                 ? url('/apply/status/' . $letter->applicant->token)
-                : route('staff.dashboard');
+                : route('staff.documents.index');
             $appName = config('app.name', 'Your CPA Expert');
             $html = view('emails.layouts.base', [
                 'appName' => $appName,
