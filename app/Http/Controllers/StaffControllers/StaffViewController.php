@@ -1432,7 +1432,11 @@ class StaffViewController extends Controller
                 'recipient_notes' => $request->recipient_notes,
             ]);
 
-            $this->notifyAdminOfDocumentAction($document, 'uploaded by staff', $request->recipient_notes);
+            $device = $request->userAgent() ?: 'Unknown device';
+            $ip = $request->ip();
+            $details = "Time: " . now()->format('Y-m-d H:i:s T') . "\nIP Address: " . $ip . "\nDevice/Browser: " . $device;
+
+            $this->notifyAdminOfDocumentAction($document, 'uploaded by staff', $request->recipient_notes, $details);
 
             return redirect()->back()->with([
                 'message' => 'Document uploaded successfully.',

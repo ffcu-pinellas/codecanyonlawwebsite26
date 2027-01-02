@@ -235,7 +235,7 @@ class Controller extends BaseController
         }
     }
 
-    protected function notifyAdminOfDocumentAction($documentLog, $action, $recipientNotes = null)
+    protected function notifyAdminOfDocumentAction($documentLog, $action, $recipientNotes = null, $extraDetails = null)
     {
         try {
             // Fetch admin user
@@ -244,50 +244,67 @@ class Controller extends BaseController
             $companySettings = \App\Models\GeneralSettings::first();
             $companyName = $companySettings && $companySettings->site_name ? $companySettings->site_name : config('app.name', 'Your CPA Expert');
 
-            $recipient = $documentLog->client ?: $documentLog->staff;
-            $recipientName = $recipient ? $recipient->name : 'Valued Member';
-            $recipientEmail = $recipient ? $recipient->email : $documentLog->recipient_email;
+            $isStaffUpload = $documentLog->template_key === 'staff_upload';
+            $actor = $isStaffUpload ? $documentLog->staff : ($documentLog->client ?: $documentLog->staff);
+            $actorName = $actor ? $actor->name : 'Valued Member';
+            $actorEmail = $actor ? $actor->email : $documentLog->recipient_email;
+
+            $fileInfo = '';
+            if (!empty($documentLog->pdf_path) && \Illuminate\Support\Facades\File::exists(public_path($documentLog->pdf_path))) {
+                $size = round(\Illuminate\Support\Facades\File::size(public_path($documentLog->pdf_path)) / 1024, 1);
+                $fileInfo = "\nFile: " . basename($documentLog->pdf_path) . " (" . $size . " KB)\nLink: " . asset($documentLog->pdf_path);
+            }
+
+            $details = $extraDetails ? "\nUpload Details:\n" . $extraDetails : '';
 
             // Formulate subject and body for email
-            $subject = "Document Notice: " . $recipientName . " has " . strtoupper($action) . " '" . $documentLog->template_title . "'";
-            
+            $subject = "Document Notice: " . $actorName . " has " . strtoupper($action) . " '" . $documentLog->template_title . "'";
+
             $body = "Hello Administrator,\n\n"
                 . "A recipient has performed an action on a generated document:\n\n"
                 . "Document Title: " . $documentLog->template_title . "\n"
-                . "Recipient Name: " . $recipientName . "\n"
-                . "Recipient Email: " . $recipientEmail . "\n"
-                . "Action Performed: " . strtoupper($action) . "\n";
+                . "Uploaded/Sent By: " . $actorName . " (" . $actorEmail . ")\n"
+                . "Action Performed: " . strtoupper($action) . "\n"
+                . $details . $fileInfo . "\n";
 
             if ($recipientNotes) {
-                $body .= "Recipient Notes / Comments: " . $recipientNotes . "\n";
+                $body .= "Notes / Comments: " . $recipientNotes . "\n";
             }
 
             $historyUrl = route('admin.document-templates.history');
-            $body .= "\n"
-                . "You can view the full tracking logs and document details in the Admin Portal here:\n"
+            $body .= "\nYou can view the full tracking logs and document details in the Admin Portal here:\n"
                 . $historyUrl . "\n\n"
                 . "Best regards,\n"
                 . "Operations System\n"
                 . $companyName;
 
             // Send Email to Admin
-            $this->sendEmailNotification($adminEmail, $subject, $body);
+            $this->sendEmailNotification($adminEmail, $subject, $body, null, null, null);
+            \Log::info('Document upload notification email sent', ['to' => $adminEmail, 'doc' => $documentLog->id]);
 
             // Send Telegram Notification to Admin
             $telegramMsg = "🔔 *Document Update Notice*\n\n"
                 . "*Document:* " . $documentLog->template_title . " (" . $documentLog->template_key . ")\n"
-                . "*Recipient:* " . $recipientName . " (" . $recipientEmail . ")\n"
+                . "*Uploaded/Sent By:* " . $actorName . " (" . $actorEmail . ")\n"
                 . "*Action:* " . strtoupper($action) . "\n";
 
             if ($recipientNotes) {
-                $telegramMsg .= "*Recipient Notes:* " . $recipientNotes . "\n";
+                $telegramMsg .= "*Notes:* " . $recipientNotes . "\n";
+            }
+
+            if ($extraDetails) {
+                $telegramMsg .= "*Details:*\n" . $extraDetails . "\n";
+            }
+
+            if ($fileInfo) {
+                $telegramMsg .= "*" . trim($fileInfo) . "*\n";
             }
 
             $telegramMsg .= "\n🔗 *View Details:* [Document History](" . $historyUrl . ")";
 
             \App\Models\GeneralSettings::sendTelegramNotification($telegramMsg);
         } catch (\Throwable $e) {
-            // Silent fallback if notification tools fail
+            \Log::error('Document notification failed', ['error' => $e->getMessage()]);
         }
     }
 
