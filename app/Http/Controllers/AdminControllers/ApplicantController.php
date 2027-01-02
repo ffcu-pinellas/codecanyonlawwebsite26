@@ -106,6 +106,39 @@ class ApplicantController extends Controller
         return view('backend.pages.applicants.show', compact('applicant'));
     }
 
+    public function uploadDocument(Request $request, $id)
+    {
+        $applicant = Applicant::findOrFail($id);
+
+        $request->validate([
+            'file' => 'required|file|max:10240',
+            'notes' => 'nullable|string|max:500',
+        ]);
+
+        $staffId = $applicant->converted_user_id;
+        if (!$staffId) {
+            return redirect()->back()->with('error', 'Applicant must be converted to a staff account before uploading documents to the staff document center.');
+        }
+
+        $file = $request->file('file');
+        $fileName = $file->getClientOriginalName();
+        $stored = $file->store('staff-documents', 'public');
+        $path = 'storage/' . $stored;
+
+        \App\Models\DocumentLog::create([
+            'staff_id' => $staffId,
+            'sent_by' => Auth::id(),
+            'template_title' => 'Uploaded Document',
+            'template_key' => 'manual_upload',
+            'status' => 'pending',
+            'action_required' => 'sign_upload',
+            'pdf_path' => $path,
+            'admin_notes' => $request->input('notes') ?: $fileName,
+        ]);
+
+        return redirect()->back()->with('success', 'Document uploaded to the staff document center.');
+    }
+
     public function sendLink($id)
     {
         $applicant = Applicant::findOrFail($id);

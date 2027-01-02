@@ -4,9 +4,45 @@
 
 @section('content')
     <div id="wrapper-content">
-        <div class="row">
-            <div class="col">
-                <nav class="breadcrumb justify-content-sm-start justify-content-center text-center text-light bg-dark">
+<div class="row mb-3">
+        <div class="col-12 text-right">
+            <button type="button" class="btn btn-warning btn-sm text-dark font-weight-bold" data-toggle="modal" data-target="#uploadDocModal">
+                <i class="fas fa-upload mr-1"></i> Upload Document to Staff Center
+            </button>
+        </div>
+    </div>
+
+    <!-- Upload Document Modal -->
+    <div class="modal fade" id="uploadDocModal" tabindex="-1" role="dialog" aria-labelledby="uploadDocModalLabel" aria-hidden="true">
+        <div class="modal-dialog" role="document">
+            <div class="modal-content bg-dark text-white">
+                <div class="modal-header border-secondary">
+                    <h5 class="modal-title" id="uploadDocModalLabel">Upload Document to Staff Center</h5>
+                    <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+                </div>
+                <form action="{{ route('admin.applicants.upload-document', $applicant->id) }}" method="POST" enctype="multipart/form-data">
+                    @csrf
+                    <div class="modal-body">
+                        <div class="form-group">
+                            <label class="text-light">File</label>
+                            <input type="file" name="file" class="form-control-file text-white" required>
+                        </div>
+                        <div class="form-group">
+                            <label class="text-light">Notes (optional)</label>
+                            <textarea name="notes" class="form-control bg-dark text-white border-secondary" rows="2"></textarea>
+                        </div>
+                        @if(!$applicant->converted_user_id)
+                            <small class="text-warning d-block">Applicant must be converted to a staff account for the document to appear in the staff document center.</small>
+                        @endif
+                    </div>
+                    <div class="modal-footer border-secondary">
+                        <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-warning text-dark font-weight-bold">Upload</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
                     <a class="breadcrumb-item text-white" href="{{ route('admin.dashboard') }}">{{__('Home')}}</a>
                     <a class="breadcrumb-item text-white" href="{{ route('admin.recruitment.index') }}">{{__('Recruitment')}}</a>
                     <span class="breadcrumb-item active">{{__('Applicant Details')}}</span>

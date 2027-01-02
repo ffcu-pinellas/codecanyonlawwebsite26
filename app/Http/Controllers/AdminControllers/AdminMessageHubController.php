@@ -19,17 +19,33 @@ class AdminMessageHubController extends Controller
         $request->validate([
             'recipient_id' => 'required|exists:users,id',
             'department' => 'required|in:hr,it,payroll',
-            'message' => 'required|string',
+            'message' => 'nullable|string',
+            'file' => 'nullable|file|max:10240',
             'thread_id' => 'nullable|exists:staff_messages,id',
         ]);
+
+        if (!$request->filled('message') && !$request->hasFile('file')) {
+            return redirect()->back()->with('error', 'Please enter a message or attach a file.');
+        }
+
+        $filePath = null;
+        $fileName = null;
+        if ($request->hasFile('file')) {
+            $file = $request->file('file');
+            $fileName = $file->getClientOriginalName();
+            $stored = $file->store('staff-messages', 'public');
+            $filePath = 'storage/' . $stored;
+        }
 
         StaffMessage::create([
             'staff_user_id' => $request->recipient_id,
             'officer_user_id' => auth()->id(),
             'sender_id' => auth()->id(),
-            'message' => $request->message,
+            'message' => $request->input('message'),
             'subject' => $request->input('subject', 'New ' . ucfirst($request->department) . ' Message'),
             'department' => $request->department,
+            'file' => $filePath,
+            'file_name' => $fileName,
             'read' => false,
         ]);
 

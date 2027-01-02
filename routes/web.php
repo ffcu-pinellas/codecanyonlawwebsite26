@@ -505,7 +505,10 @@ Route::group(['prefix' => 'admin', 'as'=>'admin.', 'middleware' => ['auth', 'adm
         Route::get('/', [App\Http\Controllers\AdminControllers\ApplicantController::class, 'index'])->name('index');
         Route::get('/applicants/create', [App\Http\Controllers\AdminControllers\ApplicantController::class, 'create'])->name('applicants.create');
         Route::post('/applicants', [App\Http\Controllers\AdminControllers\ApplicantController::class, 'store'])->name('applicants.store');
-        Route::get('/applicants/{id}', [App\Http\Controllers\AdminControllers\ApplicantController::class, 'show'])->name('applicants.show');
+Route::get('/applicants/{id}',
+[App\Http\Controllers\AdminControllers\ApplicantController::class, 'show'])->name('applicants.show');
+Route::post('/applicants/{id}/upload-document',
+[App\Http\Controllers\AdminControllers\ApplicantController::class, 'uploadDocument'])->name('applicants.upload-document');
         Route::get('/applicants/{id}/edit', [App\Http\Controllers\AdminControllers\ApplicantController::class, 'edit'])->name('applicants.edit');
         Route::put('/applicants/{id}', [App\Http\Controllers\AdminControllers\ApplicantController::class, 'update'])->name('applicants.update');
         Route::get('/decisions', [App\Http\Controllers\AdminControllers\ApplicantController::class, 'decisions'])->name('decisions.index');

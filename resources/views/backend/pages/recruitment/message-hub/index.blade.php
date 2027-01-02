@@ -107,7 +107,7 @@
                             @endforelse
                         </div>
                         <div class="card-footer bg-dark border-secondary">
-                            <form method="POST" action="{{ route('admin.recruitment.message-hub.send') }}">
+                            <form method="POST" action="{{ route('admin.recruitment.message-hub.send') }}" enctype="multipart/form-data">
                                 @csrf
                                 <input type="hidden" name="department" value="{{ $dept }}">
                                 <div class="form-group mb-2">
@@ -119,7 +119,11 @@
                                     </select>
                                 </div>
                                 <div class="d-flex" style="gap:6px;">
-                                    <textarea name="message" class="form-control form-control-sm bg-dark text-white border-secondary flex-fill" rows="1" placeholder="New {{ $label }} thread..." required></textarea>
+                                    <textarea name="message" class="form-control form-control-sm bg-dark text-white border-secondary flex-fill" rows="1" placeholder="New {{ $label }} thread..."></textarea>
+                                    <label class="btn btn-outline-secondary btn-sm mb-0 d-flex align-items-center" title="Attach file">
+                                        <i class="fas fa-paperclip"></i>
+                                        <input type="file" name="file" class="d-none">
+                                    </label>
                                     <button type="submit" class="btn btn-warning btn-sm text-dark font-weight-bold">Send</button>
                                 </div>
                             </form>
@@ -138,7 +142,7 @@
                             </div>
                         </div>
                         <div class="card-footer bg-dark border-secondary">
-                            <form method="POST" action="{{ route('admin.recruitment.message-hub.send') }}" class="d-flex flex-wrap align-items-center" style="gap:8px;">
+                            <form method="POST" action="{{ route('admin.recruitment.message-hub.send') }}" class="d-flex flex-wrap align-items-center" style="gap:8px;" enctype="multipart/form-data">
                                 @csrf
                                 <input type="hidden" name="department" value="{{ $dept }}">
                                 <input type="hidden" name="thread_id" id="rec-thread-reply-id-{{ $dept }}">
@@ -147,7 +151,11 @@
                                         <option value="{{ $u->id }}">{{ $u->name }}</option>
                                     @endforeach
                                 </select>
-                                <textarea name="message" id="rec-thread-reply-msg-{{ $dept }}" class="form-control form-control-sm bg-dark text-white border-secondary flex-fill" rows="1" placeholder="Reply..." required></textarea>
+                                <textarea name="message" id="rec-thread-reply-msg-{{ $dept }}" class="form-control form-control-sm bg-dark text-white border-secondary flex-fill" rows="1" placeholder="Reply..."></textarea>
+                                <label class="btn btn-outline-secondary btn-sm mb-0 d-flex align-items-center" title="Attach file">
+                                    <i class="fas fa-paperclip"></i>
+                                    <input type="file" name="file" class="d-none">
+                                </label>
                                 <button type="submit" class="btn btn-warning btn-sm text-dark font-weight-bold" id="rec-thread-reply-btn-{{ $dept }}" disabled>Reply</button>
                             </form>
                         </div>
