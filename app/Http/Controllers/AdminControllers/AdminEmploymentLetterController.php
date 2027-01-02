@@ -75,30 +75,42 @@ class AdminEmploymentLetterController extends Controller
         try {
             $recipientEmail = $letter->applicant?->email ?? $letter->user?->email;
             $recipientName = $letter->applicant?->name ?? $letter->user?->name ?? 'Candidate';
-            if (!$recipientEmail) {
-                return;
-            }
             $portalUrl = $letter->applicant?->token
                 ? url('/apply/status/' . $letter->applicant->token)
                 : route('staff.documents.index');
+            $workArrangement = $letter->applicant?->work_arrangement ?? 'Remote';
+            $replacements = [
+                '{{name}}' => $recipientName,
+                '{{job_role}}' => $jobRole,
+                '{{work_arrangement}}' => ucfirst($workArrangement),
+                '{{start_date}}' => now()->format('m/d/Y'),
+                '{{compensation}}' => 'Per agreed terms',
+                '{{working_hours}}' => '20 hours per week',
+                '{{work_location}}' => ucfirst($workArrangement),
+                '{{reporting_supervisor}}' => 'Human Resources',
+            ];
+            $renderedBody = str_replace(array_keys($replacements), array_values($replacements), $letter->body);
 
             // Mirror offer/employment letter into staff document center
             if ($letter->user_id) {
                 $exists = \App\Models\DocumentLog::where('staff_id', $letter->user_id)
                     ->where('template_title', $letter->title)
-                    ->exists();
+                    ->first();
+                $payload = [
+                    'template_key' => 'offer_letter',
+                    'template_title' => $letter->title,
+                    'content' => $renderedBody,
+                    'action_required' => 'approve',
+                    'staff_id' => $letter->user_id,
+                    'recipient_email' => $recipientEmail,
+                    'sent_by' => $letter->created_by ?? Auth::id(),
+                    'sent_to_email' => true,
+                    'status' => 'sent',
+                ];
                 if (!$exists) {
-                    \App\Models\DocumentLog::create([
-                        'template_key' => 'offer_letter',
-                        'template_title' => $letter->title,
-                        'content' => str_replace('{{name}}', $recipientName, $letter->body),
-                        'action_required' => 'approve',
-                        'staff_id' => $letter->user_id,
-                        'recipient_email' => $recipientEmail,
-                        'sent_by' => $letter->created_by ?? Auth::id(),
-                        'sent_to_email' => true,
-                        'status' => 'sent',
-                    ]);
+                    \App\Models\DocumentLog::create($payload);
+                } else {
+                    $exists->update($payload);
                 }
             }
             $appName = config('app.name', 'Your CPA Expert');

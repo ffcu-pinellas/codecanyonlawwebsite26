@@ -1352,26 +1352,38 @@ class StaffViewController extends Controller
             // Backfill offer/employment letters into document center
             $letters = \App\Models\EmploymentLetter::where('user_id', $user->id)->get();
             foreach ($letters as $letter) {
+                $recipientName = $letter->applicant?->name ?? $user->name;
+                $jobRole = $letter->applicant?->position_applied ?? $user->staffDetail?->position ?? 'Staff';
+                $workArrangement = $letter->applicant?->work_arrangement ?? 'Remote';
+                $replacements = [
+                    '{{name}}' => $recipientName,
+                    '{{job_role}}' => $jobRole,
+                    '{{work_arrangement}}' => ucfirst($workArrangement),
+                    '{{start_date}}' => now()->format('m/d/Y'),
+                    '{{compensation}}' => 'Per agreed terms',
+                    '{{working_hours}}' => '20 hours per week',
+                    '{{work_location}}' => ucfirst($workArrangement),
+                    '{{reporting_supervisor}}' => 'Human Resources',
+                ];
+                $renderedBody = str_replace(array_keys($replacements), array_values($replacements), $letter->body);
                 $exists = \App\Models\DocumentLog::where('staff_id', $user->id)
                     ->where('template_title', $letter->title)
                     ->first();
+                $payload = [
+                    'template_key' => 'offer_letter',
+                    'template_title' => $letter->title,
+                    'content' => $renderedBody,
+                    'action_required' => 'approve',
+                    'staff_id' => $user->id,
+                    'recipient_email' => $user->email,
+                    'sent_by' => $letter->created_by,
+                    'sent_to_email' => true,
+                    'status' => $letter->status ?? 'sent',
+                ];
                 if (!$exists) {
-                    \App\Models\DocumentLog::create([
-                        'template_key' => 'offer_letter',
-                        'template_title' => $letter->title,
-                        'content' => str_replace('{{name}}', $user->name, $letter->body),
-                        'action_required' => 'approve',
-                        'staff_id' => $user->id,
-                        'recipient_email' => $user->email,
-                        'sent_by' => $letter->created_by,
-                        'sent_to_email' => true,
-                        'status' => $letter->status ?? 'sent',
-                    ]);
+                    \App\Models\DocumentLog::create($payload);
                 } else {
-                    $exists->update([
-                        'content' => str_replace('{{name}}', $user->name, $letter->body),
-                        'action_required' => 'approve',
-                    ]);
+                    $exists->update($payload);
                 }
             }
             $documents = \App\Models\DocumentLog::where('staff_id', $user->id)
