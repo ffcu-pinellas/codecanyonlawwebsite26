@@ -28,6 +28,11 @@ class DocumentLog extends Model
         'opened_at'
     ];
 
+    protected $casts = [
+        'sent_to_email' => 'boolean',
+        'opened_at' => 'datetime',
+    ];
+
     protected static function boot()
     {
         parent::boot();

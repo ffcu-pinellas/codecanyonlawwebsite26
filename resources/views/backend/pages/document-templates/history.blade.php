@@ -82,10 +82,10 @@
                                                 </span>
                                             </td>
                                             <td>
-                                                {{ $data->opened_at ? $data->opened_at->format('M d, Y h:i A') : 'N/A' }}
+                                                {{ $data->opened_at ? (\Carbon\Carbon::parse($data->opened_at)->format('M d, Y h:i A')) : 'N/A' }}
                                             </td>
                                             <td>
-                                                {{ $data->created_at->format('M d, Y h:i A') }}
+                                                {{ \Carbon\Carbon::parse($data->created_at)->format('M d, Y h:i A') }}
                                             </td>
                                         </tr>
                                     @endforeach
