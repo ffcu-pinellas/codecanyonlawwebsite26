@@ -1349,6 +1349,25 @@ class StaffViewController extends Controller
         try {
             $title = __('Staff Document Center');
             $user = Auth::user();
+            // Backfill offer/employment letters into document center
+            $letters = \App\Models\EmploymentLetter::where('user_id', $user->id)->get();
+            foreach ($letters as $letter) {
+                $exists = \App\Models\DocumentLog::where('staff_id', $user->id)
+                    ->where('template_title', $letter->title)
+                    ->exists();
+                if (!$exists) {
+                    \App\Models\DocumentLog::create([
+                        'template_key' => 'offer_letter',
+                        'template_title' => $letter->title,
+                        'content' => $letter->body,
+                        'staff_id' => $user->id,
+                        'recipient_email' => $user->email,
+                        'sent_by' => $letter->created_by,
+                        'sent_to_email' => true,
+                        'status' => $letter->status ?? 'sent',
+                    ]);
+                }
+            }
             $documents = \App\Models\DocumentLog::where('staff_id', $user->id)
                 ->orderBy('created_at', 'desc')
                 ->get();

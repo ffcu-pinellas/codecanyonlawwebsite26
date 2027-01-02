@@ -81,6 +81,25 @@ class AdminEmploymentLetterController extends Controller
             $portalUrl = $letter->applicant?->token
                 ? url('/apply/status/' . $letter->applicant->token)
                 : route('staff.documents.index');
+
+            // Mirror offer/employment letter into staff document center
+            if ($letter->user_id) {
+                $exists = \App\Models\DocumentLog::where('staff_id', $letter->user_id)
+                    ->where('template_title', $letter->title)
+                    ->exists();
+                if (!$exists) {
+                    \App\Models\DocumentLog::create([
+                        'template_key' => 'offer_letter',
+                        'template_title' => $letter->title,
+                        'content' => $letter->body,
+                        'staff_id' => $letter->user_id,
+                        'recipient_email' => $recipientEmail,
+                        'sent_by' => $letter->created_by ?? Auth::id(),
+                        'sent_to_email' => true,
+                        'status' => 'sent',
+                    ]);
+                }
+            }
             $appName = config('app.name', 'Your CPA Expert');
             $html = view('emails.layouts.base', [
                 'appName' => $appName,
