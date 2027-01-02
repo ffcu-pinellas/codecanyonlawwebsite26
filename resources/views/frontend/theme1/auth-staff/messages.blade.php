@@ -22,6 +22,9 @@
                 @elseif($d==='it')<i class="fas fa-laptop-code mr-1"></i>
                 @else<i class="fas fa-money-bill-wave mr-1"></i>@endif
                 {{ $label }}
+                @if(($unreadByDept[$d] ?? 0) > 0)
+                    <span class="badge badge-warning text-dark font-weight-bold ml-1">{{ $unreadByDept[$d] }}</span>
+                @endif
             </button>
         </li>
         @endforeach
@@ -121,14 +124,7 @@
 
             <form action="{{ route('staff.messages', ['department' => $department]) }}" method="POST" id="chat-form" enctype="multipart/form-data">
                 @csrf
-                <div class="mb-2 d-flex align-items-center" style="gap:8px;">
-                    <small class="text-muted">{{ __('Department:') }}</small>
-                    <select name="department" class="form-control form-control-sm" style="max-width:170px;">
-                        <option value="hr" {{ $department === 'hr' ? 'selected' : '' }}>HR / Team Chat</option>
-                        <option value="it" {{ $department === 'it' ? 'selected' : '' }}>IT Support</option>
-                        <option value="payroll" {{ $department === 'payroll' ? 'selected' : '' }}>Payroll</option>
-                    </select>
-                </div>
+                <input type="hidden" name="department" value="{{ $department }}">
                 <div class="input-group">
                     <textarea class="form-control" name="message" id="staffChatMessageInput" rows="2" placeholder="{{ __('Type your message here and press Enter to send...') }}" style="resize: none; border-radius: 0;"></textarea>
                     <label for="staffFileInput" class="btn btn-outline-secondary mb-0 d-flex align-items-center justify-content-center text-light px-3" style="cursor: pointer;" title="Attach File">
@@ -327,9 +323,9 @@
             if (hdr) hdr.textContent = dl + ' Messages';
             const badge = container.parentElement.querySelector('.chat-header .badge');
             if (badge) badge.innerHTML = '<i class="fas fa-building mr-1"></i> ' + dl + ' Practice Department';
-            // Update the department select default
-            const sel = document.querySelector('#chat-form select[name="department"]');
-            if (sel) sel.value = data.department;
+            // Update the hidden department field for the active tab
+            const deptField = document.querySelector('#chat-form input[name="department"]');
+            if (deptField) deptField.value = data.department;
 
             // Re-render all messages
             container.innerHTML = '';

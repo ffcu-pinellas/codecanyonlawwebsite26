@@ -38,7 +38,9 @@ class WorkGroupMember extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['work_group_id', 'user_id', 'role'];
+    protected $fillable = ['work_group_id', 'user_id', 'role', 'last_read_at'];
+
+    protected $casts = ['last_read_at' => 'datetime'];
 
     public function group()
     {

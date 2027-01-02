@@ -19,6 +19,9 @@
                     <i class="fas fa-user-shield text-warning mr-1"></i>{{ $g->supervisor?->name ?? 'Supervisor' }}
                     &middot; <i class="fas fa-users text-info ml-2 mr-1"></i>{{ $g->users->count() }} members
                     &middot; <i class="fas fa-comments text-success ml-2 mr-1"></i>{{ $g->messages_count }} messages
+                    @if(($g->unread_count ?? 0) > 0)
+                        &middot; <span class="badge badge-warning text-dark font-weight-bold">{{ $g->unread_count }} new</span>
+                    @endif
                 </div>
             </div>
             <div class="card-footer bg-dark border-secondary">

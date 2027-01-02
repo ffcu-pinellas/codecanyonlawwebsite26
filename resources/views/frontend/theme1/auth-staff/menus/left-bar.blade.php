@@ -12,17 +12,24 @@
             ->whereNotIn('status', ['approved', 'signed', 'rejected'])
             ->count()
         : 0;
-    $unreadStaffChat = 0;
+    $unreadTriChat = 0;
     if ($currentStaff) {
-        $officer = $currentStaff->staffDetail?->officer ?: (\App\Models\User::role('admin')->first() ?: \App\Models\User::first());
-        if ($officer) {
-            $unreadStaffChat = \App\Models\StaffMessage::where('staff_user_id', $currentStaff->id)
-                ->where('officer_user_id', $officer->id)
-                ->where('sender_id', $officer->id)
-                ->where('read', false)
-                ->count();
-        }
+        $unreadTriChat = \App\Models\StaffMessage::where('staff_user_id', $currentStaff->id)
+            ->where('sender_id', '!=', $currentStaff->id)
+            ->where('read', false)
+            ->count();
     }
+    $unreadGroupChat = 0;
+    if ($currentStaff) {
+        $unreadGroupChat = \DB::table('work_group_members as m')
+            ->join('work_group_messages as wm', 'wm.work_group_id', '=', 'm.work_group_id')
+            ->where('m.user_id', $currentStaff->id)
+            ->where('wm.user_id', '!=', $currentStaff->id)
+            ->whereRaw("wm.created_at > COALESCE(m.last_read_at, '1970-01-01')")
+            ->count();
+    }
+    $unreadStaffChat = $unreadTriChat + $unreadGroupChat;
+    $unreadWorkGroups = $unreadGroupChat;
     $position = strtolower($currentStaff?->staffDetail?->position ?? '');
     $isCustRep = str_contains($position, 'customer') || str_contains($position, 'rep') || str_contains($position, 'support') || str_contains($position, 'receptionist');
 @endphp
@@ -122,6 +129,9 @@
                 <a href="{{ route('staff.work-groups') }}">
                     <i class="fas fa-users"></i>
                     <span>{{ __('Work Groups') }}</span>
+                    @if($unreadWorkGroups > 0)
+                        <span class="badge">{{ $unreadWorkGroups }}</span>
+                    @endif
                 </a>
             </li>
             @endif

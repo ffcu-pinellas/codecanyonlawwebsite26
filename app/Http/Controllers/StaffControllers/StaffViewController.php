@@ -447,6 +447,15 @@ class StaffViewController extends Controller
 
         $this->markStaffConversationRead($user, $officer, $department);
 
+        $unreadByDept = [];
+        foreach (['hr', 'it', 'payroll'] as $d) {
+            $unreadByDept[$d] = StaffMessage::where('staff_user_id', $user->id)
+                ->where('department', $d)
+                ->where('sender_id', '!=', $user->id)
+                ->where('read', false)
+                ->count();
+        }
+
         $messages = StaffMessage::where('staff_user_id', $user->id)
             ->where('department', $department)
             ->orderBy('created_at', 'asc')
@@ -461,6 +470,7 @@ class StaffViewController extends Controller
             'officer' => $officer,
             'messages' => $messages,
             'department' => $department,
+            'unreadByDept' => $unreadByDept,
             'myReceiptsEnabled' => (bool) $user->read_receipts_enabled,
             'contactReceiptsEnabled' => ReadReceiptService::canShowReceipts($user, $officer),
         ]);

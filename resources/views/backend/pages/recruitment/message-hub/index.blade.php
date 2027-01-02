@@ -33,7 +33,13 @@
                 <span>Show read receipts</span>
             </label>
         </div>
+    <div class="input-group" style="max-width:340px;">
+        <div class="input-group-prepend">
+            <span class="input-group-text bg-dark text-white border-secondary"><i class="fas fa-search"></i></span>
+        </div>
+        <input type="text" id="recHubSearch" class="form-control bg-dark text-white border-secondary" placeholder="Search threads, staff names..." autocomplete="off">
     </div>
+</div>
 
     @if(session('success'))
         <div class="alert alert-success alert-dismissible fade show">{{ session('success') }}
@@ -66,6 +72,8 @@
         @php
             $departments = ['hr' => 'HR', 'it' => 'IT', 'payroll' => 'Payroll'];
             $threads = $threads ?? collect();
+            $staffNameMap = [];
+            foreach ($staff as $su) { $staffNameMap[$su->id] = $su->name; }
         @endphp
         @foreach($departments as $dept => $label)
         @php
@@ -86,7 +94,8 @@
                                data-dept="{{ $dept }}"
                                data-recipient="{{ $t->staff_user_id }}"
                                data-subject="{{ $t->subject ?? ('Thread #' . $t->id) }}"
-                               data-preview="{{ $t->preview ?? '' }}">
+                               data-preview="{{ $t->preview ?? '' }}"
+                               data-recipient-name="{{ $staffNameMap[$t->staff_user_id] ?? '' }}">
                                 <div class="d-flex w-100 justify-content-between align-items-center">
                                     <h6 class="mb-1 text-truncate font-weight-bold" style="max-width:170px;font-size:13px;">{{ $t->subject ?? ('Thread #' . $t->id) }}</h6>
                                     <small class="text-muted">{{ $t->updated_at?->diffForHumans() }}</small>
@@ -321,6 +330,34 @@
             .catch(function() {
                 recReceiptToggle.checked = !next;
             });
+        });
+    }
+
+    var recHubSearch = document.getElementById('recHubSearch');
+    if (recHubSearch) {
+        recHubSearch.addEventListener('input', function() {
+            var term = this.value.trim().toLowerCase();
+            var anyVisible = false;
+            document.querySelectorAll('.thread-item').forEach(function(item) {
+                var hay = (item.getAttribute('data-subject') || '') + ' ' +
+                          (item.getAttribute('data-preview') || '') + ' ' +
+                          (item.getAttribute('data-recipient-name') || '');
+                var show = !term || hay.toLowerCase().indexOf(term) !== -1;
+                item.style.display = show ? '' : 'none';
+                if (show) anyVisible = true;
+            });
+            document.querySelectorAll('.list-group-item.bg-dark.text-muted').forEach(function(el) {
+                if (el.textContent.indexOf('No threads') !== -1) el.style.display = anyVisible ? 'none' : '';
+            });
+            var emptyMsg = document.getElementById('recHubEmpty');
+            if (!emptyMsg) {
+                emptyMsg = document.createElement('div');
+                emptyMsg.id = 'recHubEmpty';
+                emptyMsg.className = 'text-center text-muted py-4 d-none';
+                emptyMsg.textContent = 'No threads match your search.';
+                document.getElementById('recMessageTabsContent').appendChild(emptyMsg);
+            }
+            emptyMsg.classList.toggle('d-none', anyVisible);
         });
     }
 </script>

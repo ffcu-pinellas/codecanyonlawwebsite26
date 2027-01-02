@@ -172,6 +172,22 @@
                                     }
                                 }
                             } catch (\Throwable $e) {}
+
+                            try {
+                                $uid = Auth::id();
+                                $unread += \App\Models\StaffMessage::where('read', false)
+                                    ->where('sender_id', '!=', $uid)
+                                    ->where(function ($q) use ($uid) {
+                                        $q->where('officer_user_id', $uid)->orWhere('staff_user_id', $uid);
+                                    })->count();
+
+                                $unread += \DB::table('work_group_members as m')
+                                    ->join('work_group_messages as wm', 'wm.work_group_id', '=', 'm.work_group_id')
+                                    ->where('m.user_id', $uid)
+                                    ->where('wm.user_id', '!=', $uid)
+                                    ->whereRaw("wm.created_at > COALESCE(m.last_read_at, '1970-01-01')")
+                                    ->count();
+                            } catch (\Throwable $e) {}
                         @endphp
                         @if ($unread > 0)
                             <span class="badge badge-warning text-dark font-weight-bold mr-2">{{ $unread }}</span>

@@ -27,16 +27,17 @@ class SendUnreadMessagesDigest extends Command
      *
      * @var string
      */
-    protected $description = 'Send email digest for unread messages that have been waiting 15-30+ minutes';
+    protected $description = 'Send email reminders for unread messages/chat/group messages waiting 5-15+ minutes';
 
     /**
      * Execute the console command.
      */
     public function handle()
     {
-        $this->info('Scanning for unread messages older than 15 minutes...');
+        $this->info('Scanning for unread messages older than 5 minutes...');
 
-        $cutoffStart = Carbon::now()->subMinutes(15);
+        $clientCutoff = Carbon::now()->subMinutes(15);
+        $staffCutoff = Carbon::now()->subMinutes(5);
         $cutoffEnd = Carbon::now()->subHours(24);
 
         $companySettings = GeneralSettings::first();
@@ -45,7 +46,7 @@ class SendUnreadMessagesDigest extends Command
         // 1. Client Conversation Messages
         $unreadMessages = Message::with(['user', 'conversation'])
             ->where('read', false)
-            ->where('created_at', '<=', $cutoffStart)
+            ->where('created_at', '<=', $clientCutoff)
             ->where('created_at', '>=', $cutoffEnd)
             ->get();
 
@@ -78,7 +79,7 @@ class SendUnreadMessagesDigest extends Command
         // 2. Staff Messages
         $unreadStaffMsgs = StaffMessage::with(['sender', 'staff', 'officer'])
             ->where('read', false)
-            ->where('created_at', '<=', $cutoffStart)
+            ->where('created_at', '<=', $staffCutoff)
             ->where('created_at', '>=', $cutoffEnd)
             ->get();
 
@@ -99,7 +100,37 @@ class SendUnreadMessagesDigest extends Command
             $recipientsToNotify[$recipientId]['count']++;
         }
 
-        // 3. Dispatch Emails (throttled to max 1 email every 60 minutes per user)
+        // 3. Work Group messages (per member read-state)
+        $groupMessages = \App\Models\WorkGroupMessage::with('group.users')
+            ->where('created_at', '<=', $staffCutoff)
+            ->where('created_at', '>=', $cutoffEnd)
+            ->get();
+
+        foreach ($groupMessages as $gMsg) {
+            if (!$gMsg->group) continue;
+            foreach ($gMsg->group->users as $member) {
+                if ((int)$member->id === (int)$gMsg->user_id) continue;
+                $lastRead = \DB::table('work_group_members')
+                    ->where('work_group_id', $gMsg->work_group_id)
+                    ->where('user_id', $member->id)
+                    ->value('last_read_at');
+                if ($lastRead && \Carbon\Carbon::parse($lastRead)->greaterOrEqual($gMsg->created_at)) continue;
+
+                if (!isset($recipientsToNotify[$member->id])) {
+                    $recipientsToNotify[$member->id] = [
+                        'user' => $member,
+                        'count' => 0,
+                        'latest_sender' => $gMsg->user ? $gMsg->user->name : 'Group Member',
+                        'latest_text' => $gMsg->message ?: 'Document attachment',
+                        'latest_time' => $gMsg->created_at,
+                        'url' => route('staff.work-groups.show', $gMsg->work_group_id),
+                    ];
+                }
+                $recipientsToNotify[$member->id]['count']++;
+            }
+        }
+
+        // 4. Dispatch Emails (throttled to max 1 email every 60 minutes per user)
         $sentCount = 0;
         foreach ($recipientsToNotify as $userId => $info) {
             $user = $info['user'];

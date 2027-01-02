@@ -33,8 +33,8 @@ class Kernel extends ConsoleKernel
         // 2. Daily Practice Digest every day at 18:00
         $schedule->command('practice:daily-digest')->dailyAt('18:00');
 
-        // 3. Unread Messages Digest every 15 minutes (only for messages unread for 15+ minutes)
-        $schedule->command('messages:notify-unread')->everyFifteenMinutes();
+        // 3. Unread Messages Digest every 5 minutes (staff chat/group reminders at 5+ min, client at 15+ min)
+        $schedule->command('messages:notify-unread')->everyFiveMinutes();
 
         // 4. Daily Recruitment Reminders (24h closing assessments & >48h unreviewed submissions)
         $schedule->command('recruitment:send-reminders')->dailyAt('09:00');

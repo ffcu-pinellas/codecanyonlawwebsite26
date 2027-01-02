@@ -17,7 +17,20 @@ class StaffWorkGroupController extends Controller
             ->with(['supervisor', 'users'])
             ->withCount('messages')
             ->orderBy('name')
-            ->get();
+            ->get()
+            ->map(function ($group) use ($user) {
+                $lastRead = \DB::table('work_group_members')
+                    ->where('work_group_id', $group->id)
+                    ->where('user_id', $user->id)
+                    ->value('last_read_at');
+
+                $group->unread_count = \App\Models\WorkGroupMessage::where('work_group_id', $group->id)
+                    ->where('user_id', '!=', $user->id)
+                    ->when($lastRead, fn ($q) => $q->where('created_at', '>', $lastRead), fn ($q) => $q->where('created_at', '>', '1970-01-01'))
+                    ->count();
+
+                return $group;
+            });
 
         return view('frontend.theme1.auth-staff.work-groups.index', compact('groups'));
     }
@@ -28,6 +41,11 @@ class StaffWorkGroupController extends Controller
         $group = WorkGroup::whereHas('users', fn ($q) => $q->where('users.id', $user->id))
             ->with(['supervisor', 'users', 'messages.user'])
             ->findOrFail($id);
+
+        \DB::table('work_group_members')
+            ->where('work_group_id', $group->id)
+            ->where('user_id', $user->id)
+            ->update(['last_read_at' => now()]);
 
         return view('frontend.theme1.auth-staff.work-groups.show', compact('group'));
     }
