@@ -50,6 +50,7 @@
                                         <th width="10%">{{__('Tracking Status')}}</th>
                                         <th>{{__('Opened At')}}</th>
                                         <th>{{__('Date / Time')}}</th>
+                                        <th width="15%">{{__('File')}}</th>
                                     </tr>
                                     </thead>
                                     <tbody>
@@ -59,6 +60,9 @@
                                             <td>
                                                 <strong>{{ $data->template_title }}</strong><br>
                                                 <code>{{ $data->template_key }}</code>
+                                                @if(!empty($data->pdf_path))
+                                                    <br><a href="{{ asset($data->pdf_path) }}" target="_blank" class="btn btn-primary btn-sm mt-1"><i class="fas fa-download mr-1"></i>Download Upload</a>
+                                                @endif
                                             </td>
                                             <td>
                                                 {{ $data->sender ? $data->sender->name : 'System Generated' }}
