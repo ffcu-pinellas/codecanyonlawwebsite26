@@ -1350,7 +1350,6 @@ class StaffViewController extends Controller
             $title = __('Staff Document Center');
             $user = Auth::user();
             $documents = \App\Models\DocumentLog::where('staff_id', $user->id)
-                ->whereNotNull('content')
                 ->orderBy('created_at', 'desc')
                 ->get();
 
