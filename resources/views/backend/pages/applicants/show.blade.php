@@ -4,6 +4,7 @@
 
 @section('content')
     <div id="wrapper-content">
+<div class="container-fluid">
 <div class="row mb-3">
         <div class="col-12 text-right">
             <button type="button" class="btn btn-warning btn-sm text-dark font-weight-bold" data-toggle="modal" data-target="#uploadDocModal">
@@ -441,5 +442,6 @@
                 </div>
             </div>
         </div>
+    </div>
     </div>
 @endsection
