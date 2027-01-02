@@ -961,6 +961,7 @@ Route::get('/work-groups/{id}/messages/poll', [App\Http\Controllers\StaffControl
     Route::get('/document-center/{id}/print', [App\Http\Controllers\StaffControllers\StaffViewController::class, 'viewDocument'])->name('documents.print');
     Route::post('/document-center/{id}/approve', [App\Http\Controllers\StaffControllers\StaffViewController::class, 'approveDocument'])->name('documents.approve');
     Route::post('/document-center/{id}/upload-signed', [App\Http\Controllers\StaffControllers\StaffViewController::class, 'uploadSignedDocument'])->name('documents.upload-signed');
+    Route::post('/document-center/upload', [App\Http\Controllers\StaffControllers\StaffViewController::class, 'uploadStaffDocument'])->name('documents.upload-staff');
     Route::post('/document-center/{id}/reject', [App\Http\Controllers\StaffControllers\StaffViewController::class, 'rejectDocument'])->name('documents.reject');
 });
 

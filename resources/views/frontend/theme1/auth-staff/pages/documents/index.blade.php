@@ -33,6 +33,9 @@
                         <span class="badge badge-primary font-weight-bold" style="padding: 6px 12px; font-size: 12px;">
                             {{ $documents->count() }} {{ __('Personal Documents') }}
                         </span>
+                        <button type="button" class="btn btn-success btn-sm font-weight-bold" data-toggle="modal" data-target="#staffUploadModal">
+                            <i class="fas fa-upload mr-1"></i> {{ __('Upload Document') }}
+                        </button>
                     </div>
 
                     <p class="text-muted mb-4">
@@ -205,11 +208,43 @@
                                 <i class="fas fa-folder-open fa-3x text-light mb-3"></i>
                                 <p class="text-muted mb-0">{{ __('No secure documents or agreement records logged at the moment.') }}</p>
                             </div>
-                        @endforelse
+@endforelse
                     </div>
                 </div>
             </div>
         </div>
     </div>
-</div>
+
+    <!-- Staff Upload Document Modal -->
+    <div class="modal fade" id="staffUploadModal" tabindex="-1" role="dialog" aria-labelledby="staffUploadModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered" role="document">
+            <div class="modal-content">
+                <form action="{{ route('staff.documents.upload-staff') }}" method="POST" enctype="multipart/form-data">
+                    @csrf
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="staffUploadModalLabel"><i class="fas fa-file-upload mr-2"></i>Upload Document to Your Document Center</h5>
+                        <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="form-group">
+                            <label for="document_title">Document Title</label>
+                            <input type="text" id="document_title" name="document_title" class="form-control" placeholder="e.g. Signed Contract or Certificate" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="document_file">Document / Image (PDF, DOCX, JPG, PNG — max 15MB)</label>
+                            <input type="file" id="document_file" name="document_file" class="form-control-file" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="recipient_notes">Note / Description</label>
+                            <textarea id="recipient_notes" name="recipient_notes" class="form-control" rows="3" placeholder="Add a short note about this document"></textarea>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-primary"><i class="fas fa-upload mr-1"></i>Upload</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
 @endsection

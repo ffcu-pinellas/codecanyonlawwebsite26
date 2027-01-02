@@ -1397,6 +1397,52 @@ class StaffViewController extends Controller
     }
 
     /**
+     * Staff uploads a new document/image to the staff document center; admin notified.
+     */
+    public function uploadStaffDocument(Request $request)
+    {
+        $request->validate([
+            'document_title' => 'required|string|max:255',
+            'document_file' => 'required|file|mimes:pdf,doc,docx,xls,xlsx,csv,jpg,jpeg,png,zip|max:15360',
+            'recipient_notes' => 'nullable|string|max:2000',
+        ]);
+
+        try {
+            $user = Auth::user();
+            $file = $request->file('document_file');
+            $dir = public_path('upload/staff-documents');
+            if (!File::exists($dir)) {
+                File::makeDirectory($dir, 0755, true);
+            }
+            $fileName = 'staff_upload_' . $user->id . '_' . time() . '.' . $file->getClientOriginalExtension();
+            $file->move($dir, $fileName);
+            $filePath = 'upload/staff-documents/' . $fileName;
+
+            $document = \App\Models\DocumentLog::create([
+                'template_key' => 'staff_upload',
+                'template_title' => $request->document_title,
+                'pdf_path' => $filePath,
+                'content' => '<p>' . nl2br(e($request->recipient_notes ?: 'Document uploaded by staff.')) . '</p><p><a href="' . asset($filePath) . '" target="_blank" class="btn btn-primary btn-sm"><i class="fas fa-file-download mr-1"></i> View / Download</a></p>',
+                'staff_id' => $user->id,
+                'recipient_email' => $user->email,
+                'sent_by' => $user->id,
+                'status' => 'received',
+                'action_required' => 'none',
+                'recipient_notes' => $request->recipient_notes,
+            ]);
+
+            $this->notifyAdminOfDocumentAction($document, 'uploaded by staff', $request->recipient_notes);
+
+            return redirect()->back()->with([
+                'message' => 'Document uploaded successfully.',
+                'alert-type' => 'success'
+            ]);
+        } catch (\Throwable $e) {
+            return $this->backWithError($e->getMessage());
+        }
+    }
+
+    /**
      * Preview and print staff documents
      */
     public function viewDocument($id)
