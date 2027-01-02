@@ -300,5 +300,6 @@
 @include('frontend.theme1.auth-staff.layouts.scripts')
 @include('components.webrtc-call-modal')
 
+@stack('scripts')
 </body>
 </html>
