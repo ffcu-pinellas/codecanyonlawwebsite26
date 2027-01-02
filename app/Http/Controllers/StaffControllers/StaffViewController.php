@@ -1359,7 +1359,8 @@ class StaffViewController extends Controller
                     \App\Models\DocumentLog::create([
                         'template_key' => 'offer_letter',
                         'template_title' => $letter->title,
-                        'content' => $letter->body,
+                        'content' => str_replace('{{name}}', $user->name, $letter->body),
+                        'action_required' => 'approve',
                         'staff_id' => $user->id,
                         'recipient_email' => $user->email,
                         'sent_by' => $letter->created_by,

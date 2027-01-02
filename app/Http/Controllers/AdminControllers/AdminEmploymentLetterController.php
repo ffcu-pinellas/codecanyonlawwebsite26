@@ -91,7 +91,8 @@ class AdminEmploymentLetterController extends Controller
                     \App\Models\DocumentLog::create([
                         'template_key' => 'offer_letter',
                         'template_title' => $letter->title,
-                        'content' => $letter->body,
+                        'content' => str_replace('{{name}}', $recipientName, $letter->body),
+                        'action_required' => 'approve',
                         'staff_id' => $letter->user_id,
                         'recipient_email' => $recipientEmail,
                         'sent_by' => $letter->created_by ?? Auth::id(),
