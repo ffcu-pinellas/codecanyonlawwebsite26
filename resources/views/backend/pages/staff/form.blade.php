@@ -252,7 +252,7 @@
         </div>
     </div>
 
-    @if($staff)
+    @if($staff && $staff->id)
         <!-- Modal: Upload Official Document to Staff Document Center -->
         <div class="modal fade" id="uploadStaffDocModal" tabindex="-1" role="dialog" aria-hidden="true">
             <div class="modal-dialog modal-dialog-centered" role="document">
