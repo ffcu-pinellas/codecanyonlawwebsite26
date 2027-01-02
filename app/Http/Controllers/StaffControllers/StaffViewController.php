@@ -1760,15 +1760,19 @@ class StaffViewController extends Controller
     public function itEquipment()
     {
         $title = __('IT & Equipment');
-        $equipment = [
-            ['name' => 'Laptop', 'item' => 'MacBook Pro 14" M2', 'serial' => 'C02XXXXXXXX', 'status' => 'assigned', 'issued_at' => '2026-12-01'],
-            ['name' => 'Monitor', 'item' => 'Dell UltraSharp 27" 4K', 'serial' => 'DLL-XXXXXX', 'status' => 'assigned', 'issued_at' => '2026-12-01'],
-            ['name' => 'Keyboard', 'item' => 'Logitech MX Keys', 'serial' => 'LOG-XXXXXX', 'status' => 'assigned', 'issued_at' => '2026-12-01'],
-            ['name' => 'Mouse', 'item' => 'Logitech MX Master 3', 'serial' => 'LOG-XXXXXX', 'status' => 'assigned', 'issued_at' => '2026-12-01'],
-            ['name' => 'Headset', 'item' => 'Jabra Evolve2 65', 'serial' => 'JAB-XXXXXX', 'status' => 'pending', 'issued_at' => null],
-            ['name' => 'Webcam', 'item' => 'Logitech C920', 'serial' => 'LOG-XXXXXX', 'status' => 'pending', 'issued_at' => null],
-            ['name' => 'Docking Station', 'item' => 'CalDigit TS4', 'serial' => 'CAL-XXXXXX', 'status' => 'pending', 'issued_at' => null],
-        ];
+        $equipment = \App\Models\ItEquipment::where('assigned_to', Auth::id())
+            ->orderBy('created_at', 'desc')
+            ->get()
+            ->map(function ($item) {
+                return [
+                    'name' => ucfirst($item->category),
+                    'item' => $item->name,
+                    'serial' => $item->serial_number,
+                    'status' => $item->status,
+                    'issued_at' => $item->assigned_at?->format('Y-m-d'),
+                ];
+            })
+            ->toArray();
         return view('frontend.theme1.auth-staff.it-equipment', compact('title', 'equipment'));
     }
 
