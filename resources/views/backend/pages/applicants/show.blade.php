@@ -20,7 +20,7 @@
                     <h5 class="modal-title" id="uploadDocModalLabel">Upload Document to Staff Center</h5>
                     <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
                 </div>
-                <form action="{{ route('admin.applicants.upload-document', $applicant->id) }}" method="POST" enctype="multipart/form-data">
+                <form action="{{ route('admin.recruitment.applicants.upload-document', $applicant->id) }}" method="POST" enctype="multipart/form-data">
                     @csrf
                     <div class="modal-body">
                         <div class="form-group">
