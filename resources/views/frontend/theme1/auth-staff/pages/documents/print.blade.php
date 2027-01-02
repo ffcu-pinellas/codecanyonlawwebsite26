@@ -100,7 +100,7 @@
     </div>
 
     <div class="content">
-        {!! $content !!}
+        {!! nl2br($content) !!}
     </div>
 
     <script>
